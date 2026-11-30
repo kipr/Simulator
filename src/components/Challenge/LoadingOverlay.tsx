@@ -1,4 +1,4 @@
-import { faArrowLeft, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import * as React from 'react';
 import { styled, withStyleDeep } from 'styletron-react';
@@ -6,9 +6,6 @@ import { styled, withStyleDeep } from 'styletron-react';
 import Async from '../../state/State/Async';
 import { AsyncChallenge } from '../../state/State/Challenge';
 import LocalizedString from '../../util/LocalizedString';
-// import { Spacer } from '../constants/common';
-import { Dialog } from '../Dialog/Dialog';
-import { Modal } from '../interface/Modal';
 import { ThemeProps } from '../constants/theme';
 
 import tr from '@i18n';
@@ -17,7 +14,6 @@ import { State as ReduxState } from '../../state';
 
 import { getJbcChallengeScene } from '../../util/jbcChallengeCatalog';
 import { ChallengeName } from '../../simulator/definitions/challenges/challengeList';
-import { rgbdDecodePixelShader } from '@babylonjs/core/Shaders/rgbdDecode.fragment';
 
 interface LoadingOverlayProps extends ThemeProps {
   challenge: AsyncChallenge;
@@ -27,13 +23,19 @@ interface LoadingOverlayProps extends ThemeProps {
   locale: LocalizedString.Language;
 }
 
+// Compact layouts are based on available viewport space, not device models.
+const narrowScreen = '@media (max-width: 767px)';
+const shortScreen = '@media (max-height: 600px) and (min-width: 768px)';
+
 // Main layout
 const Container = styled('div', (props: ThemeProps) => ({
   display: 'flex',
   flexDirection: 'column',
-  width: '100vw',
-  height: '100dvh', // OG: 100vh
-  boxSizing: 'border-box', // addition for padding don't push it pas the scren
+  width: '100%',
+  height: '100dvh',
+  boxSizing: 'border-box',
+  overflowY: 'auto',
+  overflowX: 'hidden',
   backgroundColor: '#1B1D1C',
 
   backgroundImage: `
@@ -53,21 +55,37 @@ const Container = styled('div', (props: ThemeProps) => ({
       transparent 50%
     )
   `,
-  color: props.theme.color, // Text color
-  padding: '32px 40px', // OG 'clamp(0.5rem, 2vw, 1.5rem)'
+  color: props.theme.color,
+  padding: '32px 40px',
   fontSize: 'clamp(1rem, 2.5vw, 2rem)',
+  [narrowScreen]: {
+    padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))',
+  },
+  [shortScreen]: {
+    padding: 'max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left))',
+  },
 }));
 
 const ContentContainer = styled('div',{
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 3fr)',
-  gridTemplateRows: 'auto auto', //'minmax(0, 1fr) auto',
+  gridTemplateRows: 'auto auto',
   columnGap: '24px',
-  flex: '1 1 0',
+  flex: '1 0 auto',
   minHeight: 0,
   width: '100%',
   alignItems: 'center',
   alignContent: 'center',
+  [narrowScreen]: {
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gridTemplateRows: 'auto auto auto',
+    rowGap: '12px',
+    alignContent: 'start',
+  },
+  [shortScreen]: {
+    gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)',
+    columnGap: '16px',
+  },
 });
 
 const BottomBarContainer = styled('div', {
@@ -77,6 +95,9 @@ const BottomBarContainer = styled('div', {
   justifyContent: 'space-between',
   flex: 'none',
   marginTop: 'auto',
+  paddingTop: '16px',
+  gap: '12px',
+  [shortScreen]: { paddingTop: '8px' },
 });
 
 // Header
@@ -84,7 +105,9 @@ const TitleContainer = styled('div', {
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
+  flexShrink: 0,
   marginBottom: '16px',
+  [shortScreen]: { gap: '4px', marginBottom: '8px' },
 });
 
 const TitleLabel = styled('div', {
@@ -104,11 +127,13 @@ const VideoContainer = styled('div', {
   minWidth: 0,
   minHeight: 0,
   width: '100%',
-  height: '100%',
 });
 
 const VideoWrapper = styled('div', {
   width: '100%',
+  maxWidth: 'max(0px, calc((100dvh - 220px) * 1.77778))',
+  [narrowScreen]: { maxWidth: '100%' },
+  [shortScreen]: { maxWidth: 'max(0px, calc((100dvh - 145px) * 1.77778))' },
 
   // Rounded video corners
   borderRadius: '20px',
@@ -156,6 +181,8 @@ const VideoLabel = styled('div', {
 
   padding: '10px 24px',
   marginTop: '16px',
+  [narrowScreen]: { marginTop: '0', padding: '8px 16px' },
+  [shortScreen]: { marginTop: '8px', padding: '6px 16px' },
 
   // Glass look
   backgroundColor: 'rgba(255, 255, 255, 0.05)',
@@ -205,6 +232,7 @@ const DetailsContainer = styled('div', {
   gridRow: '1',
   minWidth: 0,
   alignSelf: 'center',
+  overflowWrap: 'anywhere',
 
   // Glass look
   backgroundColor: 'rgba(255, 255, 255, 0.05)',
@@ -217,6 +245,8 @@ const DetailsContainer = styled('div', {
 
   // Inner spacing
   padding: 'clamp(16px, 2vw, 32px)',
+  [narrowScreen]: { gridColumn: '1', gridRow: '3', padding: '16px' },
+  [shortScreen]: { padding: '12px' },
   boxSizing: 'border-box',
 
   // Border highlight
@@ -248,13 +278,20 @@ const DetailsContainer = styled('div', {
 const NameContainer = styled('div', {
   fontSize: 'clamp(24px, 2.2vw, 36px)',
   fontWeight: 600,
-  marginBottome: '16px',
+  [narrowScreen]: { fontSize: '24px' },
+  [shortScreen]: { fontSize: '20px' },
 });
 
 const DescriptionContainer = styled('div', {
   fontSize: 'clamp(16px, 1.3vw, 20px)',
   lineHeight: '1.5',
   marginTop: '8px',
+  [narrowScreen]: { fontSize: '16px' },
+  [shortScreen]: { fontSize: '14px', lineHeight: '1.4', marginTop: '4px' },
+});
+
+const DescriptionText = styled('p', {
+  [shortScreen]: { marginTop: '6px', marginBottom: '10px' },
 });
 
 const SectionLabel = styled('div', {
@@ -280,6 +317,9 @@ const Button = styled('div', {
   cursor: 'pointer',
 
   transition: 'all 0.2s ease',
+  minHeight: '44px',
+  boxSizing: 'border-box',
+  [shortScreen]: { padding: '8px 16px' },
 });
 
 const BackButton = styled(Button, {
@@ -354,9 +394,9 @@ const LoadingOverlay = ({ challenge, loading, onStartClick, onBackClick, locale,
   const fullChallengeTitle = scene?.description
     ? LocalizedString.lookup(scene.description, locale)
     : '';
-  const challengeTitle = fullChallengeTitle
-    ? fullChallengeTitle.split(':').slice(1).join(':').trim()
-    : LocalizedString.lookup(latestChallenge.name, locale)
+  const challengeTitle = fullChallengeTitle.split(':').slice(1).join(':').trim()
+    || fullChallengeTitle
+    || LocalizedString.lookup(latestChallenge.name, locale);
 
   return (
     <Container theme={theme}>
@@ -379,6 +419,7 @@ const LoadingOverlay = ({ challenge, loading, onStartClick, onBackClick, locale,
               <video
                 src={videoSrc}
                 controls
+                playsInline
                 style={{
                   display: 'block',
                   width: '100%',
@@ -397,24 +438,24 @@ const LoadingOverlay = ({ challenge, loading, onStartClick, onBackClick, locale,
 
           <DescriptionContainer>
             <SectionLabel>Skill:</SectionLabel>
-            <p>
+            <DescriptionText>
               {skill
                 ? LocalizedString.lookup(skill, locale)
                 : 'No skill description available.'}
-            </p>
+            </DescriptionText>
 
             <SectionLabel>Base Mission:</SectionLabel>
-            <p>
+            <DescriptionText>
               {mission
                 ? LocalizedString.lookup(mission, locale)
                 : 'No base mission available.'}
-            </p>
+            </DescriptionText>
           </DescriptionContainer>
         </DetailsContainer>
 
-        <VideoLabel>
-          Demonstration video
-        </VideoLabel>
+        {videoSrc && (
+          <VideoLabel>Demonstration video</VideoLabel>
+        )}
 
       </ContentContainer>
 
