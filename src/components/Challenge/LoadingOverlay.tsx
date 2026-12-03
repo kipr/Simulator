@@ -71,7 +71,7 @@ const ContentContainer = styled('div',{
   gridTemplateColumns: 'minmax(0, 7fr) minmax(0, 3fr)',
   gridTemplateRows: 'auto auto',
   columnGap: '24px',
-  flex: '1 0 auto',
+  flex: '1 1 0',
   minHeight: 0,
   width: '100%',
   alignItems: 'center',
@@ -81,10 +81,12 @@ const ContentContainer = styled('div',{
     gridTemplateRows: 'auto auto auto',
     rowGap: '12px',
     alignContent: 'start',
+    flex: '1 0 auto',
   },
   [shortScreen]: {
     gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)',
     columnGap: '16px',
+    flex: '1 0 auto',
   },
 });
 
@@ -131,7 +133,7 @@ const VideoContainer = styled('div', {
 
 const VideoWrapper = styled('div', {
   width: '100%',
-  maxWidth: 'max(0px, calc((100dvh - 220px) * 1.77778))',
+  maxWidth: 'max(0px, calc((100dvh - 280px) * 1.77778))',
   [narrowScreen]: { maxWidth: '100%' },
   [shortScreen]: { maxWidth: 'max(0px, calc((100dvh - 145px) * 1.77778))' },
 
