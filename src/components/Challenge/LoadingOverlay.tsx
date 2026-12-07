@@ -396,9 +396,11 @@ const LoadingOverlay = ({ challenge, loading, onStartClick, onBackClick, locale,
   const fullChallengeTitle = scene?.description
     ? LocalizedString.lookup(scene.description, locale)
     : '';
-  const challengeTitle = fullChallengeTitle.split(':').slice(1).join(':').trim()
-    || fullChallengeTitle
-    || LocalizedString.lookup(latestChallenge.name, locale);
+  const challengeTitle = fullChallengeTitle.split(':').slice(1)
+    .join(':')
+    .trim() ||
+    fullChallengeTitle ||
+    LocalizedString.lookup(latestChallenge.name, locale);
 
   return (
     <Container theme={theme}>
@@ -465,7 +467,7 @@ const LoadingOverlay = ({ challenge, loading, onStartClick, onBackClick, locale,
         <BackButton onClick={onBackClick}>
           <FontAwesomeIcon icon={faArrowLeft} />
           {LocalizedString.lookup(tr('Back'), locale)}
-      </BackButton>
+        </BackButton>
 
         {!loading
           ? <StartButton theme={theme} onClick={onStartClick}><FontAwesomeIcon icon={faPlay} /> {LocalizedString.lookup(tr('Start'), locale)}</StartButton>
