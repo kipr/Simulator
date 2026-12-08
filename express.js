@@ -22,6 +22,7 @@ const createAiRouter = require('./ai');
 const createLimitedChallengeCompletionsRouter = require('./limitedChallengeCompletions');
 const createClassroomsRouter = require('./classrooms');
 const createGuidedTourRouter = require('./guidedTour');
+const createRateLimits = require('./rateLimits');
 const legacyModelPaths = new Map(Object.entries(require('./legacyModelPaths.json')));
 let config;
 try {
@@ -68,32 +69,78 @@ const metrics = require('./metrics');
 app.use(metrics.metricsMiddleware);
 
 // Logging
-const { logCompilation, logFeedback, logRateLimit } = require('./logger');
+const { logCompilation, logFeedback } = require('./logger');
 
-// set up rate limiter: maximum of 100 requests per 15 minute
-var RateLimit = require('express-rate-limit');
-var limiter = RateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // max 100 requests per windowMs
-  handler: (req, res) => {
-    // Track rate limit hits
-    metrics.rateLimit.hits.inc({ endpoint: req.path });
-
-    // Log rate limit hit
-    logRateLimit({
-      endpoint: req.path,
-      ip: req.ip,
-      userId: req.user?.uid,
-    });
-
-    res.status(429).json({
-      error: 'Too many requests, please try again later.',
-    });
+// Public files, in mount order. Non-HTML files are served before the rate
+// limiters (see rateLimits.js); the same mounts are repeated after the routes
+// for HTML pages and directory redirects.
+const publicFiles = [
+  // Browsers request /favicon.ico on their own; without this it falls through
+  // to the app HTML.
+  {
+    mount: '/favicon.ico',
+    root: `${__dirname}/static/icons/favicon-32x32.png`,
+    options: { maxAge: config.caching.staticMaxAge },
   },
-});
-
-// apply rate limiter to all requests
-app.use(limiter);
+  {
+    mount: '/static',
+    root: `${__dirname}/static`,
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+];
+if (config.server.dependencies.graphical_rt) {
+  console.log('Graphical Runtime is enabled.');
+  publicFiles.push({
+    mount: '/graphical/rt.js',
+    root: `${config.server.dependencies.graphical_rt}`,
+    options: { maxAge: config.caching.staticMaxAge },
+  });
+}
+publicFiles.push(
+  {
+    mount: '/graphical',
+    root: path.resolve(__dirname, 'node_modules', 'kipr-scratch'),
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+  {
+    mount: '/media',
+    root: path.resolve(__dirname, 'node_modules', 'kipr-scratch', 'media'),
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+);
+// Expose cpython artifacts
+if (config.server.dependencies.cpython) {
+  console.log('CPython artifacts are enabled.');
+  publicFiles.push({
+    mount: '/cpython',
+    root: `${config.server.dependencies.cpython}`,
+    options: { maxAge: config.caching.staticMaxAge },
+  });
+}
+// Expose libkipr (Python) artifacts
+if (config.server.dependencies.libkipr_python) {
+  console.log('libkipr (Python) artifacts are enabled.');
+  publicFiles.push({
+    mount: '/libkipr/python',
+    root: `${config.server.dependencies.libkipr_python}`,
+    options: { maxAge: config.caching.staticMaxAge },
+  });
+}
+publicFiles.push(
+  {
+    mount: '/dist',
+    root: `${__dirname}/dist`,
+    options: { setHeaders: setCrossOriginIsolationHeaders },
+  },
+  {
+    mount: '/',
+    root: sourceDir,
+    options: {
+      maxAge: config.caching.staticMaxAge,
+      setHeaders: setCrossOriginIsolationHeaders,
+    },
+  },
+);
 
 const mailgun = new Mailgun(formData);
 const mailgunClient = mailgun.client({
@@ -115,8 +162,13 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(bodyParser.json());
 app.use(morgan('combined'));
+
+// Separate per-IP limits for pages and for backend work; public files are
+// served here without spending either.
+app.use(createRateLimits({ publicFiles }));
+
+app.use(bodyParser.json());
 
 app.use(
   '/api/parental-consent',
@@ -497,89 +549,6 @@ app.use('/static/object_binaries', (req, res, next) => {
   res.redirect(301, `${req.baseUrl}/${target}`);
 });
 
-app.use(
-  '/static',
-  express.static(`${__dirname}/static`, {
-    maxAge: config.caching.staticMaxAge,
-  }),
-);
-
-if (config.server.dependencies.graphical_rt) {
-  console.log('Graphical Runtime is enabled.');
-  app.use(
-    '/graphical/rt.js',
-    express.static(`${config.server.dependencies.graphical_rt}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-if (config.server.dependencies.graphical_rt) {
-  console.log('Graphical Runtime is enabled.');
-  app.use(
-    '/graphical/rt.js',
-    express.static(`${config.server.dependencies.graphical_rt}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-app.use(
-  '/graphical',
-  express.static(path.resolve(__dirname, 'node_modules', 'kipr-scratch'), {
-    maxAge: config.caching.staticMaxAge,
-  }),
-);
-
-if (config.server.dependencies.graphical_rt) {
-  console.log('Graphical Runtime is enabled.');
-  app.use(
-    '/graphical/rt.js',
-    express.static(`${config.server.dependencies.graphical_rt}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-app.use(
-  '/graphical',
-  express.static(path.resolve(__dirname, 'node_modules', 'kipr-scratch'), {
-    maxAge: config.caching.staticMaxAge,
-  }),
-);
-
-app.use(
-  '/media',
-  express.static(
-    path.resolve(__dirname, 'node_modules', 'kipr-scratch', 'media'),
-    {
-      maxAge: config.caching.staticMaxAge,
-    },
-  ),
-);
-
-// Expose cpython artifacts
-if (config.server.dependencies.cpython) {
-  console.log('CPython artifacts are enabled.');
-  app.use(
-    '/cpython',
-    express.static(`${config.server.dependencies.cpython}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-// Expose libkipr (Python) artifacts
-if (config.server.dependencies.libkipr_python) {
-  console.log('libkipr (Python) artifacts are enabled.');
-  app.use(
-    '/libkipr/python',
-    express.static(`${config.server.dependencies.libkipr_python}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
 // Expose metrics endpoint
 app.get('/metrics', async (req, res) => {
   try {
@@ -591,19 +560,11 @@ app.get('/metrics', async (req, res) => {
   }
 });
 
-app.use(
-  '/dist',
-  express.static(`${__dirname}/dist`, {
-    setHeaders: setCrossOriginIsolationHeaders,
-  }),
-);
-
-app.use(
-  express.static(sourceDir, {
-    maxAge: config.caching.staticMaxAge,
-    setHeaders: setCrossOriginIsolationHeaders,
-  }),
-);
+// Public files not served before the rate limiters: HTML pages (including
+// dist/index.html for /) and directory redirects.
+for (const { mount, root, options } of publicFiles) {
+  app.use(mount, express.static(root, options));
+}
 
 app.get('/login', (req, res) => {
   res.sendFile(`${__dirname}/${sourceDir}/login.html`);
