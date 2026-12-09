@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { flushSync } from 'react-dom';
-import { connect } from 'react-redux';
+import { connect, shallowEqual } from 'react-redux';
 import { styled } from 'styletron-react';
 import { Message } from 'ivygate/dist/src';
 import { applyObjectPatch, createObjectPatch, ObjectPatch, OuterObjectPatch } from 'symmetry';
@@ -624,49 +624,28 @@ class Root extends React.Component<Props, State> {
       failureCompletion,
     });
 
-    const reduxMatches =
-      latestChallengeCompletion.eventStates[eventId] ===
-      updated.eventStates[eventId];
+    const reduxChanged =
+      !shallowEqual(latestChallengeCompletion.eventStates, updated.eventStates) ||
+      !shallowEqual(successCompletion?.exprStates, updated.successCompletion?.exprStates) ||
+      !shallowEqual(failureCompletion?.exprStates, updated.failureCompletion?.exprStates);
     const liveMatches =
       this.state.liveChallengeEventStates[eventId] ===
       updated.eventStates[eventId];
-    const successOnceId = `${eventId}Once`;
-    const successOnceChanged =
-      !!success?.exprs[successOnceId] &&
-      (successCompletion?.exprStates[successOnceId] ?? false) !==
-        (updated.successCompletion?.exprStates[successOnceId] ?? false);
-    const failureOnceId = `${eventId}Once`;
-    const failureOnceChanged =
-      !!failure?.exprs[failureOnceId] &&
-      (failureCompletion?.exprStates[failureOnceId] ?? false) !==
-        (updated.failureCompletion?.exprStates[failureOnceId] ?? false);
 
     const liveCanPose =
       isCustomChallengeId(this.props.params.challengeId) &&
       isCustomCanPoseChallengeEventId(eventId);
 
-    if (
-      !liveCanPose &&
-      reduxMatches &&
-      liveMatches &&
-      !successOnceChanged &&
-      !failureOnceChanged
-    ) {
-      return;
-    }
+    if (!liveCanPose && !reduxChanged && liveMatches) return;
 
     flushSync(() => {
-      if (
-        !reduxMatches ||
-        successOnceChanged ||
-        failureOnceChanged ||
-        liveCanPose
-      ) {
+      if (reduxChanged) {
         this.props.onChallengeCompletionEventStatesAndPredicateCompletionsChange(
           updated.eventStates,
           updated.successCompletion,
           updated.failureCompletion
         );
+        this.autosave_.markDirty();
       }
       this.setState({
         liveChallengeEventStates: { ...updated.eventStates },

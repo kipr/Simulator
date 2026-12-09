@@ -356,6 +356,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
       newSuccessCompletion,
       newFailureCompletion
     );
+    this.autosave_.markDirty();
 
     // Track tentative success and handle failure invalidation
     const isSuccess = success && newSuccessCompletion?.exprStates[success.rootId];
@@ -385,7 +386,6 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
         })),
       }));
     }
-
   };
 
   componentDidMount() {
