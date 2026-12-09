@@ -11,6 +11,7 @@ import Selector from '../../db/Selector';
 import db from '../../db';
 
 import { deferAfterReducer, errorToAsyncError, mutate } from './util';
+import CompletionSaves from './completionSaves';
 import construct from '../../util/redux/construct';
 import Dict from '../../util/objectOps/Dict';
 import { ReferenceFramewUnits } from '../../util/math/unitMath';
@@ -217,25 +218,24 @@ const create = async (challengeId: string, next: Async.Creating<ChallengeComplet
   }
 };
 
-const challengeCompletionSaves = new Map<string, Promise<void>>();
+const challengeCompletionSaves = new CompletionSaves<ChallengeCompletion>();
 
-/** The in-flight save for `challengeId`, if one has not finished yet. */
+/** The current in-flight save for `challengeId`, if any. */
 export function challengeCompletionSaveInflight(challengeId: string): Promise<void> | undefined {
-  return challengeCompletionSaves.get(challengeId);
+  return challengeCompletionSaves.inflight(challengeId);
 }
 
 const save = async (
   challengeId: string,
   current: Async.Saveable<ChallengeCompletionBrief, ChallengeCompletion>,
-  keepalive?: boolean,
+  keepalive: boolean,
+  signal: AbortSignal,
 ) => {
   try {
-    await db.set(Selector.challengeCompletion(challengeId), current.value, false, { keepalive });
+    await db.set(Selector.challengeCompletion(challengeId), current.value, false, { keepalive, signal });
+    if (signal.aborted) return;
 
-    const latestState = store.getState().challengeCompletions[challengeId];
-    const latest = Async.latestValue(latestState);
-    // A newer save already owns the record. Leave its Saving state in place.
-    if (latestState?.type === Async.Type.Saving && latest !== current.value) return;
+    const latest = Async.latestValue(store.getState().challengeCompletions[challengeId]);
 
     let next: AsyncChallengeCompletion;
     if (latest === current.value) {
@@ -255,9 +255,8 @@ const save = async (
       challengeId,
     }));
   } catch (error) {
-    const latestState = store.getState().challengeCompletions[challengeId];
-    const latest = Async.latestValue(latestState);
-    if (latestState?.type === Async.Type.Saving && latest !== current.value) throw error;
+    if (signal.aborted) throw error;
+    const latest = Async.latestValue(store.getState().challengeCompletions[challengeId]);
     store.dispatch(ChallengeCompletionsAction.setChallengeCompletionInternal({
       challengeCompletion: Async.saveFailed({
         brief: current.brief,
@@ -271,29 +270,6 @@ const save = async (
   }
 };
 
-function trackChallengeCompletionSave(challengeId: string, work: () => Promise<void>): Promise<void> {
-  let resolve!: () => void;
-  let reject!: (error: unknown) => void;
-  const tracked = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  challengeCompletionSaves.set(challengeId, tracked);
-  void tracked.catch(() => undefined);
-  void (async () => {
-    try {
-      await work();
-      resolve();
-    } catch (error) {
-      reject(error);
-    } finally {
-      if (challengeCompletionSaves.get(challengeId) === tracked) {
-        challengeCompletionSaves.delete(challengeId);
-      }
-    }
-  })();
-  return tracked;
-}
 
 const load = async (challengeId: string, current: AsyncChallengeCompletion | undefined) => {
   const brief = Async.brief(current);
@@ -342,18 +318,23 @@ export const reduceChallengeCompletions = (state: ChallengeCompletions = DEFAULT
     }
     case 'challenge-completions/save-challenge-completion': {
       const current = state[action.challengeId];
+      const keepalive = action.keepalive === true;
       if (!current) return state;
-      // One request at a time. Edits that land while this is in flight stay
-      // Saveable (see Async.mutate) and are sent by the next save.
-      if (challengeCompletionSaves.has(action.challengeId)) return state;
-      if (current.type !== Async.Type.Saveable && current.type !== Async.Type.SaveFailed) return state;
+      if (
+        current.type !== Async.Type.Saveable &&
+        current.type !== Async.Type.SaveFailed &&
+        !(keepalive && current.type === Async.Type.Saving)
+      ) return state;
       const saveable: Async.Saveable<ChallengeCompletionBrief, ChallengeCompletion> = {
         type: Async.Type.Saveable,
         brief: current.brief,
         original: current.original,
         value: current.value,
       };
-      void trackChallengeCompletionSave(action.challengeId, () => save(action.challengeId, saveable, action.keepalive));
+      if (!challengeCompletionSaves.start(
+        action.challengeId, saveable.value, keepalive,
+        signal => save(action.challengeId, saveable, keepalive, signal),
+      )) return state;
       return {
         ...state,
         [action.challengeId]: Async.saving({

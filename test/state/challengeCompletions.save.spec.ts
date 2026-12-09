@@ -128,6 +128,34 @@ describe('challenge completion save', () => {
     expect(testStore.getState().challengeCompletions[challengeId].type).toBe(Async.Type.Loaded);
   });
 
+  it('replaces an unconfirmed save with keepalive even without newer edits', async () => {
+    const challengeId = 'save-keepalive-challenge';
+    seedChallenge(challengeId, 'first');
+
+    testStore.dispatch(ChallengeCompletionsAction.saveChallengeCompletion({ challengeId }));
+    const normal = challengeCompletionSaveInflight(challengeId);
+    const flush = ChallengeCompletionsAction.saveChallengeCompletion({ challengeId, keepalive: true });
+    testStore.dispatch(flush);
+    const keepalive = challengeCompletionSaveInflight(challengeId);
+    testStore.dispatch(flush);
+    expect(keepalive).not.toBe(normal);
+    expect(challengeCompletionSaveInflight(challengeId)).toBe(keepalive);
+    expect(setMock).toHaveBeenCalledTimes(2);
+    expect(setMock.mock.calls[0][3].signal.aborted).toBe(true);
+    expect(setMock.mock.calls[1][1].code.c).toBe('first');
+    expect(setMock.mock.calls[1][3].keepalive).toBe(true);
+
+    const aborted = new Error('normal fetch aborted');
+    gates[0].reject(aborted);
+    await expect(normal).rejects.toBe(aborted);
+    expect(challengeCompletionSaveInflight(challengeId)).toBe(keepalive);
+    expect(testStore.getState().challengeCompletions[challengeId].type).toBe(Async.Type.Saving);
+
+    gates[1].resolve();
+    await keepalive;
+    expect(testStore.getState().challengeCompletions[challengeId].type).toBe(Async.Type.Loaded);
+  });
+
   it('saves an edit made during an in-flight save afterwards', async () => {
     const challengeId = 'save-trailing-challenge';
     seedChallenge(challengeId, 'before');
@@ -214,6 +242,31 @@ describe('limited challenge completion save', () => {
     gates[0].resolve();
     await inflight;
     expect(testStore.getState().limitedChallengeCompletions[challengeId].type).toBe(Async.Type.Loaded);
+  });
+
+  it('sends the newest edit immediately and ignores a late response from the replaced save', async () => {
+    const challengeId = 'save-keepalive-limited';
+    seedLimited(challengeId, 'before');
+
+    testStore.dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId }));
+    const normal = limitedChallengeCompletionSaveInflight(challengeId);
+    testStore.dispatch(LimitedChallengeCompletionsAction.setCode({ challengeId, language: 'c', code: 'after' }));
+    testStore.dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId, keepalive: true }));
+    const keepalive = limitedChallengeCompletionSaveInflight(challengeId);
+    expect(setMock).toHaveBeenCalledTimes(2);
+    expect(setMock.mock.calls[1][1].code.c).toBe('after');
+    expect(setMock.mock.calls[1][3].keepalive).toBe(true);
+
+    gates[1].resolve();
+    await keepalive;
+    const confirmed = testStore.getState().limitedChallengeCompletions[challengeId];
+    expect(confirmed.type).toBe(Async.Type.Loaded);
+    expect(confirmed.value?.code?.c).toBe('after');
+
+    gates[0].resolve();
+    await expect(normal).rejects.toThrow('Save was superseded');
+    expect(testStore.getState().limitedChallengeCompletions[challengeId]).toBe(confirmed);
+    expect(limitedChallengeCompletionSaveInflight(challengeId)).toBeUndefined();
   });
 
   it('saves an edit made during an in-flight save afterwards', async () => {

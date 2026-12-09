@@ -205,6 +205,70 @@ describe('AutosaveController', () => {
 
     autosave.dispose();
   });
+
+  it('resends an unconfirmed idle save immediately on pagehide, even with no newer edits', async () => {
+    const events = installPageEvents();
+    let rejectNormal!: (error: Error) => void;
+    let confirmKeepalive!: () => void;
+    let dirty = true;
+    const save = jest.fn()
+      .mockImplementationOnce(() => {
+        dirty = false; // A Saving record is no longer Saveable, but is still unconfirmed.
+        return new Promise<void>((_, reject) => { rejectNormal = reject; });
+      })
+      .mockImplementationOnce(() => new Promise<void>(resolve => { confirmKeepalive = resolve; }));
+    const autosave = new AutosaveController({ save, isDirty: () => dirty });
+    autosave.markDirty();
+    await jest.advanceTimersByTimeAsync(3000);
+    const originalFlush = autosave.flush();
+    expect(save.mock.calls).toEqual([[{ keepalive: false }]]);
+
+    events.pageHide();
+    events.hide();
+    expect(save.mock.calls).toEqual([[{ keepalive: false }], [{ keepalive: true }]]);
+
+    confirmKeepalive();
+    await originalFlush;
+    rejectNormal(new Error('normal fetch aborted'));
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(jest.getTimerCount()).toBe(0);
+    autosave.dispose();
+  });
+
+  it('sends newer edits immediately even if a previous keepalive save is pending', async () => {
+    const events = installPageEvents();
+    let value = 'first';
+    let confirmFirst!: () => void;
+    let confirmLatest!: () => void;
+    const sent: string[] = [];
+    const save = jest.fn()
+      .mockImplementationOnce(() => {
+        sent.push(value);
+        return new Promise<void>(resolve => { confirmFirst = resolve; });
+      })
+      .mockImplementationOnce(() => {
+        sent.push(value);
+        return new Promise<void>(resolve => { confirmLatest = resolve; });
+      });
+    const autosave = new AutosaveController({ save });
+    autosave.markDirty();
+    events.hide();
+
+    value = 'latest';
+    autosave.markDirty();
+    events.pageHide();
+    expect(sent).toEqual(['first', 'latest']);
+    expect(save.mock.calls).toEqual([[{ keepalive: true }], [{ keepalive: true }]]);
+
+    const done = autosave.flush();
+    confirmFirst();
+    confirmLatest();
+    await done;
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(2);
+    autosave.dispose();
+  });
 });
 
 describe('ChallengeAutosave', () => {

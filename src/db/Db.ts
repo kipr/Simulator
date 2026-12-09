@@ -11,6 +11,7 @@ interface Request {
   method?: string;
   body?: string;
   keepalive?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface SetOptions {
@@ -19,6 +20,7 @@ export interface SetOptions {
    * Ignored when the body is larger than `KEEPALIVE_MAX_BYTES`.
    */
   keepalive?: boolean;
+  signal?: AbortSignal;
 }
 
 function utf8ByteLength(value: string): number {
@@ -100,6 +102,7 @@ class Db {
       method: request.method,
       body: request.body,
       keepalive: request.keepalive,
+      signal: request.signal,
     });
   }
 
@@ -124,6 +127,7 @@ class Db {
       method: partialUpdate ? 'PATCH' : 'POST',
       body,
       keepalive: keepalive ? true : undefined,
+      signal: options?.signal,
     };
 
     let promise: Promise<Response>;

@@ -35,4 +35,10 @@ describe('Db.set keepalive', () => {
     await client.set({ collection: 'challenge_completion', id: 'plain' }, { code: 'x' });
     expect(fetchMock.mock.calls[2][1].keepalive).toBeUndefined();
   });
+
+  it('passes the save abort signal to fetch', async () => {
+    const controller = new AbortController();
+    await db().set({ collection: 'challenge_completion', id: 'cancel' }, {}, false, { signal: controller.signal });
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
+  });
 });

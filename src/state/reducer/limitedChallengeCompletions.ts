@@ -13,6 +13,7 @@ import DbError from '../../db/Error';
 import { auth } from '../../firebase/firebase';
 
 import { errorToAsyncError, mutate } from './util';
+import CompletionSaves from './completionSaves';
 import construct from '../../util/redux/construct';
 import Dict from '../../util/objectOps/Dict';
 import { ReferenceFramewUnits } from '../../util/math/unitMath';
@@ -231,28 +232,27 @@ const create = async (challengeId: string, next: Async.Creating<LimitedChallenge
   }
 };
 
-const limitedChallengeCompletionSaves = new Map<string, Promise<void>>();
+const limitedChallengeCompletionSaves = new CompletionSaves<LimitedChallengeCompletion>();
 
-/** The in-flight save for `challengeId`, if one has not finished yet. */
+/** The current in-flight save for `challengeId`, if any. */
 export function limitedChallengeCompletionSaveInflight(challengeId: string): Promise<void> | undefined {
-  return limitedChallengeCompletionSaves.get(challengeId);
+  return limitedChallengeCompletionSaves.inflight(challengeId);
 }
 
 const save = async (
   challengeId: string,
   current: Async.Saveable<LimitedChallengeCompletionBrief, LimitedChallengeCompletion>,
-  keepalive?: boolean,
+  keepalive: boolean,
+  signal: AbortSignal,
 ) => {
   try {
     // Include displayName from current user for leaderboard
     const displayName = auth.currentUser?.displayName || auth.currentUser?.email || 'Anonymous';
     const valueWithDisplayName = { ...current.value, displayName };
-    await db.set(Selector.limitedChallengeCompletion(challengeId), valueWithDisplayName, false, { keepalive });
+    await db.set(Selector.limitedChallengeCompletion(challengeId), valueWithDisplayName, false, { keepalive, signal });
+    if (signal.aborted) return;
 
-    const latestState = store.getState().limitedChallengeCompletions[challengeId];
-    const latest = Async.latestValue(latestState);
-    // A newer save already owns the record. Leave its Saving state in place.
-    if (latestState?.type === Async.Type.Saving && latest !== current.value) return;
+    const latest = Async.latestValue(store.getState().limitedChallengeCompletions[challengeId]);
 
     let next: AsyncLimitedChallengeCompletion;
     if (latest === current.value) {
@@ -272,9 +272,8 @@ const save = async (
       challengeId,
     }));
   } catch (error) {
-    const latestState = store.getState().limitedChallengeCompletions[challengeId];
-    const latest = Async.latestValue(latestState);
-    if (latestState?.type === Async.Type.Saving && latest !== current.value) throw error;
+    if (signal.aborted) throw error;
+    const latest = Async.latestValue(store.getState().limitedChallengeCompletions[challengeId]);
     store.dispatch(LimitedChallengeCompletionsAction.setLimitedChallengeCompletionInternal({
       challengeCompletion: Async.saveFailed({
         brief: current.brief,
@@ -288,29 +287,6 @@ const save = async (
   }
 };
 
-function trackLimitedChallengeCompletionSave(challengeId: string, work: () => Promise<void>): Promise<void> {
-  let resolve!: () => void;
-  let reject!: (error: unknown) => void;
-  const tracked = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  limitedChallengeCompletionSaves.set(challengeId, tracked);
-  void tracked.catch(() => undefined);
-  void (async () => {
-    try {
-      await work();
-      resolve();
-    } catch (error) {
-      reject(error);
-    } finally {
-      if (limitedChallengeCompletionSaves.get(challengeId) === tracked) {
-        limitedChallengeCompletionSaves.delete(challengeId);
-      }
-    }
-  })();
-  return tracked;
-}
 
 const load = async (challengeId: string, current: AsyncLimitedChallengeCompletion | undefined) => {
   const brief = Async.brief(current);
@@ -384,21 +360,23 @@ export const reduceLimitedChallengeCompletions = (state: LimitedChallengeComplet
     }
     case 'limited-challenge-completions/save-challenge-completion': {
       const current = state[action.challengeId];
+      const keepalive = action.keepalive === true;
       if (!current) return state;
-      // One request at a time. Edits that land while this is in flight stay
-      // Saveable and are sent by the next save.
-      if (limitedChallengeCompletionSaves.has(action.challengeId)) return state;
-      if (current.type !== Async.Type.Saveable && current.type !== Async.Type.SaveFailed) return state;
+      if (
+        current.type !== Async.Type.Saveable &&
+        current.type !== Async.Type.SaveFailed &&
+        !(keepalive && current.type === Async.Type.Saving)
+      ) return state;
       const saveable: Async.Saveable<LimitedChallengeCompletionBrief, LimitedChallengeCompletion> = {
         type: Async.Type.Saveable,
         brief: current.brief,
         original: current.original,
         value: current.value,
       };
-      void trackLimitedChallengeCompletionSave(
-        action.challengeId,
-        () => save(action.challengeId, saveable, action.keepalive),
-      );
+      if (!limitedChallengeCompletionSaves.start(
+        action.challengeId, saveable.value, keepalive,
+        signal => save(action.challengeId, saveable, keepalive, signal),
+      )) return state;
       return {
         ...state,
         [action.challengeId]: Async.saving({
