@@ -45,13 +45,20 @@ function emptyState(): ReduxState {
 
 describe('finished tour storage', () => {
   const storage = new MemoryStorage();
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 
   beforeEach(() => {
     storage.clear();
-    (global as unknown as { localStorage: MemoryStorage }).localStorage = storage;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
     getMock.mockReset();
     setMock.mockReset();
     setMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   });
 
   it('skips the read when a finished tour is already stored', async () => {
@@ -87,6 +94,65 @@ describe('finished tour storage', () => {
 
     await retakeTour(stored, uid, tourId, () => undefined);
     expect(storage.getItem(key)).toBeNull();
+  });
+
+  it.each(['localStorage access', 'getItem'])('fetches from the server when %s throws', async (operation) => {
+    const denyStorage = () => { throw new DOMException('Storage is blocked', 'SecurityError'); };
+    if (operation === 'localStorage access') {
+      Object.defineProperty(globalThis, 'localStorage', { get: denyStorage });
+    } else {
+      jest.spyOn(storage, 'getItem').mockImplementationOnce(denyStorage);
+    }
+    getMock.mockResolvedValue({ completed: false, step: 2 });
+    const dispatch = jest.fn();
+
+    await expect(fetchTourIfNeeded('student-1', 'blocked-storage', dispatch, emptyState()))
+      .resolves.toMatchObject({ completed: false, step: 2 });
+    expect(getMock).toHaveBeenCalledTimes(1);
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual(['tours/TOUR_LOADING', 'tours/TOUR_LOADED']);
+  });
+
+  describe('when storage is full', () => {
+    beforeEach(() => {
+      jest.spyOn(storage, 'setItem').mockImplementationOnce(() => {
+        throw new DOMException('Storage is full', 'QuotaExceededError');
+      });
+    });
+
+    it('returns a finished tour fetched from the server without dispatching an error', async () => {
+      getMock.mockResolvedValue({ completed: true, step: 3 });
+      const dispatch = jest.fn();
+
+      await expect(fetchTourIfNeeded('student-1', 'finished-tour', dispatch, emptyState()))
+        .resolves.toMatchObject({ completed: true, step: 3 });
+      expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual(['tours/TOUR_LOADING', 'tours/TOUR_LOADED']);
+    });
+
+    it('completes a tour successfully', async () => {
+      const dispatch = jest.fn();
+
+      await expect(completeTour(TourDoc.DEFAULT, 'student-1', 'finished-tour', dispatch)).resolves.toBeUndefined();
+      expect(setMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ completed: true }), true);
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'tours/TOUR_PATCH',
+        patch: expect.objectContaining({ completed: true }),
+      }));
+    });
+  });
+
+  it('retakes a tour successfully when removeItem throws', async () => {
+    jest.spyOn(storage, 'removeItem').mockImplementationOnce(() => {
+      throw new DOMException('Storage is blocked', 'SecurityError');
+    });
+    const stored = { ...TourDoc.DEFAULT, completed: true, step: 3 };
+    const dispatch = jest.fn();
+
+    await expect(retakeTour(stored, 'student-1', 'retake-tour', dispatch)).resolves.toBeUndefined();
+    expect(setMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ completed: false, step: 0 }), true);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'tours/TOUR_PATCH',
+      patch: expect.objectContaining({ completed: false, step: 0 }),
+    }));
   });
 
   it('ignores a stored tour from another version and fetches', async () => {
