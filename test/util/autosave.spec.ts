@@ -1,4 +1,5 @@
 import AutosaveController from '../../src/util/autosave';
+import ChallengeAutosave from '../../src/util/challengeAutosave';
 
 interface PageEvents {
   hide: () => void;
@@ -202,6 +203,93 @@ describe('AutosaveController', () => {
     expect(save).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenLastCalledWith({ keepalive: true });
 
+    autosave.dispose();
+  });
+});
+
+describe('ChallengeAutosave', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    removePageEvents();
+  });
+
+  it('flushes the outgoing challenge before the debounce and leaves the next one independent', async () => {
+    const dirty = new Set(['A']);
+    const snapshot = jest.fn();
+    const save = jest.fn(async (id: string) => { dirty.delete(id); });
+    const autosave = new ChallengeAutosave('A', { isDirty: id => dirty.has(id), snapshot, save });
+
+    autosave.markDirty();
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(save).not.toHaveBeenCalled();
+
+    autosave.switchChallenge('B');
+    expect(save.mock.calls).toEqual([['A', false]]);
+    expect(snapshot.mock.calls).toEqual([['A']]);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(save).toHaveBeenCalledTimes(1);
+
+    dirty.add('B');
+    autosave.markDirty();
+    await jest.advanceTimersByTimeAsync(2999);
+    expect(save).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(save.mock.calls).toEqual([['A', false], ['B', false]]);
+    expect(snapshot.mock.calls).toEqual([['A'], ['B']]);
+    autosave.dispose();
+  });
+
+  it('finishes a trailing edit for the outgoing challenge without snapshotting the new scene', async () => {
+    const dirty = new Set(['A']);
+    let release!: () => void;
+    const first = new Promise<void>(resolve => { release = resolve; });
+    const snapshot = jest.fn();
+    const save = jest.fn((id: string) => {
+      dirty.delete(id);
+      return Promise.resolve();
+    }).mockImplementationOnce(id => {
+      dirty.delete(id);
+      return first;
+    });
+    const autosave = new ChallengeAutosave('A', { isDirty: id => dirty.has(id), snapshot, save });
+
+    autosave.markDirty();
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(save.mock.calls).toEqual([['A', false]]);
+
+    dirty.add('A');
+    autosave.markDirty();
+    autosave.switchChallenge('B');
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(snapshot.mock.calls).toEqual([['A'], ['A']]);
+
+    release();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(save.mock.calls).toEqual([['A', false], ['A', false]]);
+    expect(snapshot.mock.calls).toEqual([['A'], ['A']]);
+    expect(dirty.size).toBe(0);
+    autosave.dispose();
+  });
+
+  it('keeps a failed outgoing save eligible for retry after switching challenges', async () => {
+    const dirty = new Set(['A']);
+    const snapshot = jest.fn();
+    const save = jest.fn(async (id: string) => { dirty.delete(id); })
+      .mockRejectedValueOnce(new Error('offline'));
+    const autosave = new ChallengeAutosave('A', { isDirty: id => dirty.has(id), snapshot, save });
+
+    autosave.markDirty();
+    autosave.switchChallenge('B');
+    await jest.advanceTimersByTimeAsync(4999);
+    expect(save.mock.calls).toEqual([['A', false]]);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(save.mock.calls).toEqual([['A', false], ['A', false]]);
+    expect(snapshot.mock.calls).toEqual([['A']]);
+    expect(dirty.size).toBe(0);
     autosave.dispose();
   });
 });

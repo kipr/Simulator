@@ -34,7 +34,7 @@ import { ScenesAction, AiAction } from '../state/reducer';
 
 import { DocumentationAction } from 'ivygate/dist/src/state/reducer/documentation';
 import { LimitedChallengeCompletionsAction, limitedChallengeCompletionSaveInflight } from '../state/reducer/limitedChallengeCompletions';
-import AutosaveController from '../util/autosave';
+import ChallengeAutosave from '../util/challengeAutosave';
 import { sendMessage, SendMessageParams } from '../util/ai';
 
 import Scene, { AsyncScene } from '../state/State/Scene';
@@ -97,8 +97,8 @@ interface RootPrivateProps {
   onChallengeCompletionReset: () => void;
   onChallengeCompletionSetCode: (language: ProgrammingLanguage, code: string) => void;
   onChallengeCompletionSetCurrentLanguage: (language: ProgrammingLanguage) => void;
-  onChallengeCompletionSetRobotLinkOrigins: (robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => void;
-  onChallengeCompletionSave: (keepalive?: boolean) => void;
+  onChallengeCompletionSetRobotLinkOrigins: (challengeId: string, robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => void;
+  onChallengeCompletionSave: (challengeId: string, keepalive?: boolean) => void;
   onRecordBestCompletion: (runtimeMs: number) => void;
 
   onDocumentationClick: () => void;
@@ -283,9 +283,10 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     this.editorRef = React.createRef();
     this.overlayLayoutRef = React.createRef();
 
-    this.autosave_ = new AutosaveController({
-      isDirty: () => this.challengeCompletionIsDirty_(),
-      save: ({ keepalive }) => this.persistChallengeCompletion_(keepalive),
+    this.autosave_ = new ChallengeAutosave(props.params.challengeId, {
+      isDirty: this.challengeCompletionIsDirty_,
+      snapshot: this.snapshotChallengeCompletion_,
+      save: this.persistChallengeCompletion_,
     });
 
     Space.getInstance().scene = Scene.EMPTY;
@@ -407,10 +408,9 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
   }
 
   private initedChallengeCompletionScene_ = false;
-  private autosave_: AutosaveController;
+  private autosave_: ChallengeAutosave;
 
   componentWillUnmount() {
-    void this.autosave_.flush().catch(() => undefined);
     this.autosave_.dispose();
 
     window.removeEventListener('resize', this.onWindowResize_);
@@ -431,12 +431,13 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
   }
 
   componentDidUpdate(prevProps: Readonly<Props>, prevState: Readonly<RootState>): void {
-    if (this.state.simulatorState.type !== prevState.simulatorState.type) {
-      Space.getInstance().sceneBinding.scriptManager.programStatus = this.state.simulatorState.type === SimulatorState.Type.Running ? 'running' : 'stopped';
+    if (this.props.params.challengeId !== prevProps.params.challengeId) {
+      this.autosave_.switchChallenge(this.props.params.challengeId);
+      this.initedChallengeCompletionScene_ = false;
     }
 
-    if (this.props.params.challengeId !== prevProps.params.challengeId) {
-      this.initedChallengeCompletionScene_ = false;
+    if (this.state.simulatorState.type !== prevState.simulatorState.type) {
+      Space.getInstance().sceneBinding.scriptManager.programStatus = this.state.simulatorState.type === SimulatorState.Type.Running ? 'running' : 'stopped';
     }
 
     if (this.props.scene !== prevProps.scene || this.props.challengeCompletion !== prevProps.challengeCompletion) {
@@ -459,19 +460,20 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     this.setState({ windowInnerHeight: window.innerHeight });
   };
 
-  private challengeCompletionIsDirty_ = (): boolean => {
-    const current = store.getState().limitedChallengeCompletions[this.props.params.challengeId];
+  private challengeCompletionIsDirty_ = (challengeId: string): boolean => {
+    const current = store.getState().limitedChallengeCompletions[challengeId];
     return current?.type === Async.Type.Saveable || current?.type === Async.Type.SaveFailed;
   };
 
-  /** Robot link origins are applied here so they don't mark every keystroke as a new change. */
-  private persistChallengeCompletion_ = async (keepalive: boolean): Promise<void> => {
+  private snapshotChallengeCompletion_ = (challengeId: string): void => {
     const binding = Space.getInstance().sceneBinding;
     if (binding) {
-      this.props.onChallengeCompletionSetRobotLinkOrigins(binding.currentRobotLinkOrigins);
+      this.props.onChallengeCompletionSetRobotLinkOrigins(challengeId, binding.currentRobotLinkOrigins);
     }
-    const { challengeId } = this.props.params;
-    this.props.onChallengeCompletionSave(keepalive);
+  };
+
+  private persistChallengeCompletion_ = async (challengeId: string, keepalive: boolean): Promise<void> => {
+    this.props.onChallengeCompletionSave(challengeId, keepalive);
     const inflight = limitedChallengeCompletionSaveInflight(challengeId);
     if (inflight !== undefined) await inflight;
   };
@@ -1130,10 +1132,10 @@ const ConnectedLimitedChallengeRoot = connect((state: ReduxState, { params: { ch
   onChallengeCompletionSetCurrentLanguage: (language: ProgrammingLanguage) => {
     dispatch(LimitedChallengeCompletionsAction.setCurrentLanguage({ challengeId, language }));
   },
-  onChallengeCompletionSetRobotLinkOrigins: (robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => {
+  onChallengeCompletionSetRobotLinkOrigins: (challengeId: string, robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => {
     dispatch(LimitedChallengeCompletionsAction.setRobotLinkOrigins({ challengeId, robotLinkOrigins }));
   },
-  onChallengeCompletionSave: (keepalive?: boolean) => {
+  onChallengeCompletionSave: (challengeId: string, keepalive?: boolean) => {
     dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId, keepalive }));
   },
   onRecordBestCompletion: (runtimeMs: number) => {
