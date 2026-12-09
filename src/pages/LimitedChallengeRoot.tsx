@@ -33,7 +33,8 @@ import store, { State as ReduxState } from '../state';
 import { ScenesAction, AiAction } from '../state/reducer';
 
 import { DocumentationAction } from 'ivygate/dist/src/state/reducer/documentation';
-import { LimitedChallengeCompletionsAction } from '../state/reducer/limitedChallengeCompletions';
+import { LimitedChallengeCompletionsAction, limitedChallengeCompletionSaveInflight } from '../state/reducer/limitedChallengeCompletions';
+import AutosaveController from '../util/autosave';
 import { sendMessage, SendMessageParams } from '../util/ai';
 
 import Scene, { AsyncScene } from '../state/State/Scene';
@@ -97,7 +98,7 @@ interface RootPrivateProps {
   onChallengeCompletionSetCode: (language: ProgrammingLanguage, code: string) => void;
   onChallengeCompletionSetCurrentLanguage: (language: ProgrammingLanguage) => void;
   onChallengeCompletionSetRobotLinkOrigins: (robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => void;
-  onChallengeCompletionSave: () => void;
+  onChallengeCompletionSave: (keepalive?: boolean) => void;
   onRecordBestCompletion: (runtimeMs: number) => void;
 
   onDocumentationClick: () => void;
@@ -282,6 +283,11 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     this.editorRef = React.createRef();
     this.overlayLayoutRef = React.createRef();
 
+    this.autosave_ = new AutosaveController({
+      isDirty: () => this.challengeCompletionIsDirty_(),
+      save: ({ keepalive }) => this.persistChallengeCompletion_(keepalive),
+    });
+
     Space.getInstance().scene = Scene.EMPTY;
   }
 
@@ -379,7 +385,6 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
       }));
     }
 
-    this.scheduleSaveChallengeCompletion_();
   };
 
   componentDidMount() {
@@ -402,8 +407,12 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
   }
 
   private initedChallengeCompletionScene_ = false;
+  private autosave_: AutosaveController;
 
   componentWillUnmount() {
+    void this.autosave_.flush().catch(() => undefined);
+    this.autosave_.dispose();
+
     window.removeEventListener('resize', this.onWindowResize_);
     cancelAnimationFrame(this.updateConsoleHandle_);
 
@@ -450,17 +459,21 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     this.setState({ windowInnerHeight: window.innerHeight });
   };
 
-  private lastSaveChallengeCompletionTime_ = 0;
-
-  private saveChallengeCompletion_ = () => {
-    this.props.onChallengeCompletionSetRobotLinkOrigins(Space.getInstance().sceneBinding.currentRobotLinkOrigins);
-    this.props.onChallengeCompletionSave();
-    this.lastSaveChallengeCompletionTime_ = Date.now();
+  private challengeCompletionIsDirty_ = (): boolean => {
+    const current = store.getState().limitedChallengeCompletions[this.props.params.challengeId];
+    return current?.type === Async.Type.Saveable || current?.type === Async.Type.SaveFailed;
   };
 
-  private scheduleSaveChallengeCompletion_ = () => {
-    if (Date.now() - this.lastSaveChallengeCompletionTime_ < 1000) return;
-    this.saveChallengeCompletion_();
+  /** Robot link origins are applied here so they don't mark every keystroke as a new change. */
+  private persistChallengeCompletion_ = async (keepalive: boolean): Promise<void> => {
+    const binding = Space.getInstance().sceneBinding;
+    if (binding) {
+      this.props.onChallengeCompletionSetRobotLinkOrigins(binding.currentRobotLinkOrigins);
+    }
+    const { challengeId } = this.props.params;
+    this.props.onChallengeCompletionSave(keepalive);
+    const inflight = limitedChallengeCompletionSaveInflight(challengeId);
+    if (inflight !== undefined) await inflight;
   };
 
   private syncChallengeCompletion_ = () => {
@@ -491,7 +504,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
     const sceneDiff = createObjectPatch(Async.latestValue(this.props.scene), savedScene);
     this.props.onChallengeCompletionSceneDiffChange(sceneDiff);
-    this.scheduleSaveChallengeCompletion_();
+    void this.autosave_.flush().catch(() => undefined);
   };
 
   private onStopped_ = () => {
@@ -528,7 +541,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     if (!isFailure) {
       // Success is valid - record the completion and save to backend
       this.props.onRecordBestCompletion(tentativeSuccessRuntimeMs);
-      this.saveChallengeCompletion_();
+      void this.autosave_.flush().catch(() => undefined);
 
       this.setState(prev => ({
         tentativeSuccessRuntimeMs: undefined,
@@ -549,7 +562,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
   private onActiveLanguageChange_ = (language: ProgrammingLanguage) => {
     this.props.onChallengeCompletionSetCurrentLanguage(language);
-    this.scheduleSaveChallengeCompletion_();
+    this.autosave_.markDirty();
   };
 
   private get currentLanguage(): ProgrammingLanguage {
@@ -581,7 +594,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
   private onCodeChange_ = (code: string) => {
     this.props.onChallengeCompletionSetCode(this.currentLanguage, code);
-    this.scheduleSaveChallengeCompletion_();
+    this.autosave_.markDirty();
   };
 
   private onShowAll_ = () => {
@@ -842,7 +855,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     const language = this.currentLanguage;
 
     this.props.onChallengeCompletionSetCode(language, latestChallenge.code[language]);
-    this.scheduleSaveChallengeCompletion_();
+    this.autosave_.markDirty();
   };
 
   private onAiClick_ = () => {
@@ -1120,8 +1133,8 @@ const ConnectedLimitedChallengeRoot = connect((state: ReduxState, { params: { ch
   onChallengeCompletionSetRobotLinkOrigins: (robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => {
     dispatch(LimitedChallengeCompletionsAction.setRobotLinkOrigins({ challengeId, robotLinkOrigins }));
   },
-  onChallengeCompletionSave: () => {
-    dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId }));
+  onChallengeCompletionSave: (keepalive?: boolean) => {
+    dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId, keepalive }));
   },
   onRecordBestCompletion: (runtimeMs: number) => {
     dispatch(LimitedChallengeCompletionsAction.recordBestCompletion({ challengeId, runtimeMs }));

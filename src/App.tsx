@@ -22,11 +22,7 @@ import AiWindow from './components/Ai/AiWindow';
 import { DARK, LIGHT } from './components/constants/theme';
 import CurriculumPage from './lms/CurriculumPage';
 import { UsersAction, I18nAction, ProjectsAction, SettingsAction } from './state/reducer';
-import db from './db';
-import Selector from './db/Selector';
-import DbError from './db/Error';
-import UserConsent from './consent/UserConsent';
-import LegalAcceptance from './consent/LegalAcceptance';
+import { applyLoadedUserConsent, userLoadInflight, UserLoadResult } from './state/reducer/users';
 
 import LocalizedString from './util/LocalizedString';
 import ClassroomsDashboard from './pages/ClassroomsDashboard';
@@ -36,8 +32,6 @@ import ClassroomStudentView from './pages/ClassroomStudentView';
 import CustomChallengeCreator from './pages/CustomChallengeCreator';
 import { InterfaceMode } from './types/interfaceModes';
 import { Settings } from 'components/constants/Settings';
-import User, { AsyncUser } from 'state/State/User';
-import Dict from 'util/objectOps/Dict';
 import { Users } from 'state/State';
 import SettingsDialog from './components/Dialog/SettingsDialog';
 export interface AppPublicProps {
@@ -49,7 +43,7 @@ interface AppPrivateProps {
   settings: Settings;
   login: () => void;
   setMe: (me: string) => void;
-  loadUser: (uid: string) => void;
+  loadUser: (uid: string) => Promise<UserLoadResult>;
   setLocale: (locale: LocalizedString.Language) => void;
   setInterfaceMode: (interfaceMode: InterfaceMode) => void;
   setSettings: (settings: Partial<Settings>) => void;
@@ -160,26 +154,19 @@ class App extends React.Component<Props, State> {
 
     this.onAuthStateChangedSubscription_ = auth.onAuthStateChanged(user => {
       if (user) {
-        this.props.loadUser(user.uid);
         this.props.setMe(user.uid);
-        // Ensure user has obtained consent before continuing
-        db.get<UserConsent>(Selector.user(user.uid))
-          .then(userConsent => {
-            const consentStatus = LegalAcceptance.getConsentStatus(userConsent?.legalAcceptance);
-            if (consentStatus === 'valid') {
-              this.setState({ loading: false });
-            } else {
-              this.props.login();
-            }
-          })
-          .catch(error => {
-            if (DbError.is(error) && error.code === DbError.CODE_NOT_FOUND) {
-              this.props.login();
-            }
-
-            // TODO: show user an error
-            console.error('Failed to read user consent from DB');
+        // One read fills the users store and answers the consent check.
+        // The login page still does its own read after a redirect.
+        void this.props.loadUser(user.uid).then(result => {
+          applyLoadedUserConsent(result, {
+            onValid: () => this.setState({ loading: false }),
+            onNeedsLogin: () => this.props.login(),
+            onError: () => {
+              // TODO: show user an error
+              console.error('Failed to read user consent from DB');
+            },
           });
+        });
 
       } else {
         this.props.login();
@@ -270,7 +257,11 @@ export default connect((state: ReduxState) => {
     window.location.href = `/login${window.location.pathname === '/login' ? '' : `?from=${window.location.pathname}`}`;
   },
   setMe: (me: string) => dispatch(UsersAction.setMe({ me })),
-  loadUser: (uid: string) => dispatch(UsersAction.loadOrEmptyUser({ userId: uid })),
+  loadUser: (uid: string) => {
+    dispatch(UsersAction.loadOrEmptyUser({ userId: uid }));
+    const pending = userLoadInflight(uid);
+    return pending ?? Promise.reject(new Error(`User load for ${uid} did not start`));
+  },
   setLocale: (locale: LocalizedString.Language) => dispatch(I18nAction.setLocale({ locale })),
   setInterfaceMode: (interfaceMode: InterfaceMode) => dispatch(ProjectsAction.changeInterfaceMode({ interfaceMode })),
   setSettings: (settings: Partial<Settings>) => dispatch(SettingsAction.updateSettings({ settings })),

@@ -6,6 +6,49 @@ import db from '../../db';
 import Selector from '../../db/Selector';
 import store from '../';
 import { AutoSaver, errorToAsyncError } from './util';
+import LegalAcceptance from '../../consent/LegalAcceptance';
+
+/** What one `GET /api/user/:id` produced, for the sign-in consent check. */
+export interface UserLoadResult {
+  user?: User;
+  legalAcceptance?: LegalAcceptance;
+  notFound: boolean;
+  error?: unknown;
+}
+
+const userLoads = new Map<string, Promise<UserLoadResult>>();
+
+/** The in-flight user read started by `users/load-or-empty-user`, if any. */
+export function userLoadInflight(userId: string): Promise<UserLoadResult> | undefined {
+  return userLoads.get(userId);
+}
+
+/**
+ * Consent outcomes that `App` used to derive from its own user read.
+ * A 404 still sends the student to login and logs; other errors only log;
+ * a document with missing or invalid consent sends them to login.
+ */
+export function applyLoadedUserConsent(
+  result: UserLoadResult,
+  actions: {
+    onValid: () => void;
+    onNeedsLogin: () => void;
+    onError: () => void;
+  },
+): void {
+  if (result.notFound) {
+    actions.onNeedsLogin();
+    actions.onError();
+    return;
+  }
+  if (result.error) {
+    actions.onError();
+    return;
+  }
+  const status = LegalAcceptance.getConsentStatus(result.legalAcceptance);
+  if (status === 'valid') actions.onValid();
+  else actions.onNeedsLogin();
+}
 
 export namespace UsersAction {
   export interface SetMe {
@@ -115,28 +158,41 @@ const load = async (userId: string, current: AsyncUser | undefined) => {
   }
 };
 
-const loadOrEmpty = async (userId: string, current: AsyncUser | undefined) => {
+const loadOrEmpty = (userId: string, current: AsyncUser | undefined): Promise<UserLoadResult> => {
+  const existing = userLoads.get(userId);
+  if (existing !== undefined) return existing;
+
   const brief = Async.brief(current);
-  try {
-    const value = await db.get<User>(Selector.user(userId));
-    store.dispatch(UsersAction.setUserInternal({
-      user: Async.loaded({ brief, value }),
-      userId,
-    }));
-  } catch (error) {
-    const err = errorToAsyncError(error);
-    if (err.code === 404) {
+  const promise = (async (): Promise<UserLoadResult> => {
+    try {
+      const value = await db.get<User & { legalAcceptance?: LegalAcceptance }>(Selector.user(userId));
       store.dispatch(UsersAction.setUserInternal({
-        user: Async.saveable({ brief, original: User.DEFAULT, value: User.DEFAULT }),
+        user: Async.loaded({ brief, value }),
         userId,
       }));
-    } else {
+      return { user: value, legalAcceptance: value.legalAcceptance, notFound: false };
+    } catch (error: unknown) {
+      const err = errorToAsyncError(error);
+      if (err.code === 404) {
+        store.dispatch(UsersAction.setUserInternal({
+          user: Async.saveable({ brief, original: User.DEFAULT, value: User.DEFAULT }),
+          userId,
+        }));
+        return { notFound: true, error: err };
+      }
       store.dispatch(UsersAction.setUserInternal({
         user: Async.loadFailed({ brief, error: err }),
         userId,
       }));
+      return { notFound: false, error: err };
     }
-  }
+  })();
+
+  const tracked = promise.finally(() => {
+    if (userLoads.get(userId) === tracked) userLoads.delete(userId);
+  });
+  userLoads.set(userId, tracked);
+  return tracked;
 };
 
 const syncAll = async () => {

@@ -3,11 +3,26 @@ import Error from './Error';
 import Selector from './Selector';
 import TokenManager from './TokenManager';
 
+/** Browsers drop keepalive requests whose body is larger than 64 KB. */
+export const KEEPALIVE_MAX_BYTES = 64 * 1024;
+
 interface Request {
   url: string;
   method?: string;
   body?: string;
   keepalive?: boolean;
+}
+
+export interface SetOptions {
+  /**
+   * Ask the browser to finish the request even if the page is closing.
+   * Ignored when the body is larger than `KEEPALIVE_MAX_BYTES`.
+   */
+  keepalive?: boolean;
+}
+
+function utf8ByteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
 }
 
 interface OutstandingPromise<T = unknown> {
@@ -101,11 +116,14 @@ class Db {
     return [promise, ret];
   }
 
-  async set<T>({ collection, id }: Selector, value: T, partialUpdate?: boolean): Promise<void> {
+  async set<T>({ collection, id }: Selector, value: T, partialUpdate?: boolean, options?: SetOptions): Promise<void> {
+    const body = JSON.stringify(value);
+    const keepalive = options?.keepalive === true && utf8ByteLength(body) <= KEEPALIVE_MAX_BYTES;
     const request: Request = {
       url: `${this.uri_}/${collection}/${id}`,
       method: partialUpdate ? 'PATCH' : 'POST',
-      body: JSON.stringify(value),
+      body,
+      keepalive: keepalive ? true : undefined,
     };
 
     let promise: Promise<Response>;

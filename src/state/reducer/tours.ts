@@ -47,6 +47,53 @@ export type ToursAction =
   | ToursAction.TourError
   | ToursAction.TourPatch;
 
+/** `tour:<uid>:<tourId>:v<version>`. A version bump ignores older entries. */
+export function finishedTourStorageKey(uid: string, tourId: string, version: number): string {
+  return `tour:${uid}:${tourId}:v${version}`;
+}
+
+function clientTourVersion(): number {
+  return TourDoc.DEFAULT.version ?? 1;
+}
+
+function browserStorage(): Storage | undefined {
+  if (typeof localStorage === 'undefined') return undefined;
+  return localStorage;
+}
+
+function readFinishedTour(uid: string, tourId: string): TourDoc | undefined {
+  const storage = browserStorage();
+  if (!storage) return undefined;
+  const version = clientTourVersion();
+  const raw = storage.getItem(finishedTourStorageKey(uid, tourId, version));
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as Partial<TourDoc>;
+    if (parsed.version !== undefined && parsed.version !== version) return undefined;
+    const tour = TourDoc.withDefaults(parsed);
+    if (!(tour.completed || tour.dismissed)) return undefined;
+    return tour;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeFinishedTour(uid: string, tourId: string, tour: Partial<TourDoc>): void {
+  const storage = browserStorage();
+  if (!storage) return;
+  const version = clientTourVersion();
+  const key = finishedTourStorageKey(uid, tourId, version);
+  if (!(tour.completed || tour.dismissed)) {
+    storage.removeItem(key);
+    return;
+  }
+  storage.setItem(key, JSON.stringify({ ...tour, version }));
+}
+
+function clearFinishedTour(uid: string, tourId: string): void {
+  browserStorage()?.removeItem(finishedTourStorageKey(uid, tourId, clientTourVersion()));
+}
+
 export async function fetchTourIfNeeded(
   uid: string,
   tourId: string,
@@ -63,6 +110,14 @@ export async function fetchTourIfNeeded(
     return state.tours.byId[tourId] ?? TourDoc.DEFAULT;
   }
 
+  // Finished tours are optional. Remembering them skips a read on later pages.
+  // An unfinished tour is still fetched so it can resume at the right step.
+  const remembered = readFinishedTour(uid, tourId);
+  if (remembered) {
+    dispatch(ToursAction.tourLoaded({ tourId, tour: remembered }));
+    return remembered;
+  }
+
   dispatch(ToursAction.tourLoading({ tourId }));
 
   try {
@@ -70,6 +125,7 @@ export async function fetchTourIfNeeded(
     const tour = TourDoc.withDefaults(raw);
 
     dispatch(ToursAction.tourLoaded({ tourId, tour }));
+    if (tour.completed || tour.dismissed) writeFinishedTour(uid, tourId, tour);
 
     return tour;
   } catch (error) {
@@ -97,12 +153,14 @@ export async function completeTour(storedTour: TourDoc, uid: string, tourId: str
   const patchData: Partial<TourDoc> = { ...storedTour, completed: true, step: patch ? patch.step : undefined, updatedAt: new Date().toISOString(), ...patch };
   await db.set(Selector.userTour(tourId), patchData, true);
   dispatch(ToursAction.tourPatch({ tourId, patch: patchData }));
+  writeFinishedTour(uid, tourId, patchData);
 }
 
 export async function retakeTour(storedTour: TourDoc, uid: string, tourId: string, dispatch: Dispatch<ToursAction>): Promise<void> {
   const patchData: Partial<TourDoc> = { ...storedTour, completed: false, step: 0, updatedAt: new Date().toISOString() };
   await db.set(Selector.userTour(tourId), patchData, true);
   dispatch(ToursAction.tourPatch({ tourId, patch: patchData }));
+  clearFinishedTour(uid, tourId);
 }
 
 
