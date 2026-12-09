@@ -6,9 +6,6 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-jest.mock('../../metrics', () => ({
-  rateLimit: { hits: { inc: jest.fn() } },
-}));
 
 const metrics = require('../../metrics');
 const { logger } = require('../../logger');
@@ -52,11 +49,12 @@ afterAll(() => {
 
 beforeEach(async () => {
   warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
-  metrics.rateLimit.hits.inc.mockClear();
+  metrics.register.resetMetrics();
 
-  // Same order as express.js: limits, then the backend routes, then the
+  // Same order as express.js: metrics, limits, backend routes, then the
   // public files again for HTML and directories, then the app catch-all.
   const app = express();
+  app.use(metrics.metricsMiddleware);
   app.use(createRateLimits({ publicFiles, windowMs: 60000, limit: LIMIT }));
   app.use('/api', (req, res) => res.json({ handler: 'api', path: req.path }));
   app.post('/compile', (req, res) => res.json({ handler: 'compile' }));
@@ -260,9 +258,6 @@ describe('rate limit responses', () => {
       error: 'Too many requests, please try again later.',
     });
 
-    expect(metrics.rateLimit.hits.inc).toHaveBeenCalledWith({
-      endpoint: requestPath,
-    });
     expect(warn).toHaveBeenCalledTimes(1);
     const [message, fields] = warn.mock.calls[0];
     expect(message).toBe('Rate limit hit');
@@ -272,5 +267,34 @@ describe('rate limit responses', () => {
       endpoint: requestPath,
     });
     expect(fields.ip_address).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('records rejected requests without a metric series per path', async () => {
+    for (let i = 0; i < LIMIT; i++) {
+      expect((await get('/')).status).toBe(200);
+      expect((await get('/api')).status).toBe(200);
+    }
+    for (const requestPath of ['/x/1', '/static/missing.png', '/api/x/1', '/api/x/2']) {
+      expect((await get(requestPath)).status).toBe(429);
+    }
+
+    const hits = await metrics.rateLimit.hits.get();
+    expect(hits.values).toHaveLength(2);
+    expect(hits.values).toEqual(expect.arrayContaining([
+      { labels: { limiter: 'page' }, value: 2 },
+      { labels: { limiter: 'backend' }, value: 2 },
+    ]));
+
+    const duration = await metrics.register.getSingleMetric('http_request_duration_seconds').get();
+    const rejectedCounts = duration.values.filter(({ metricName, labels }) =>
+      metricName === 'http_request_duration_seconds_count' && labels.status_code === 429,
+    );
+    expect(rejectedCounts).toEqual([
+      {
+        metricName: 'http_request_duration_seconds_count',
+        labels: { method: 'GET', path: 'rate_limited', status_code: 429 },
+        value: 4,
+      },
+    ]);
   });
 });

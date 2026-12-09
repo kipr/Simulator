@@ -62,12 +62,12 @@ function browserStorage(): Storage | undefined {
 }
 
 function readFinishedTour(uid: string, tourId: string): TourDoc | undefined {
-  const storage = browserStorage();
-  if (!storage) return undefined;
-  const version = clientTourVersion();
-  const raw = storage.getItem(finishedTourStorageKey(uid, tourId, version));
-  if (!raw) return undefined;
   try {
+    const storage = browserStorage();
+    if (!storage) return undefined;
+    const version = clientTourVersion();
+    const raw = storage.getItem(finishedTourStorageKey(uid, tourId, version));
+    if (!raw) return undefined;
     const parsed = JSON.parse(raw) as Partial<TourDoc>;
     if (parsed.version !== undefined && parsed.version !== version) return undefined;
     const tour = TourDoc.withDefaults(parsed);
@@ -79,19 +79,27 @@ function readFinishedTour(uid: string, tourId: string): TourDoc | undefined {
 }
 
 function writeFinishedTour(uid: string, tourId: string, tour: Partial<TourDoc>): void {
-  const storage = browserStorage();
-  if (!storage) return;
-  const version = clientTourVersion();
-  const key = finishedTourStorageKey(uid, tourId, version);
-  if (!(tour.completed || tour.dismissed)) {
-    storage.removeItem(key);
-    return;
+  try {
+    const storage = browserStorage();
+    if (!storage) return;
+    const version = clientTourVersion();
+    const key = finishedTourStorageKey(uid, tourId, version);
+    if (!(tour.completed || tour.dismissed)) {
+      storage.removeItem(key);
+      return;
+    }
+    storage.setItem(key, JSON.stringify({ ...tour, version }));
+  } catch {
+    // The cache is best-effort; a storage failure must not mask a successful server operation.
   }
-  storage.setItem(key, JSON.stringify({ ...tour, version }));
 }
 
 function clearFinishedTour(uid: string, tourId: string): void {
-  browserStorage()?.removeItem(finishedTourStorageKey(uid, tourId, clientTourVersion()));
+  try {
+    browserStorage()?.removeItem(finishedTourStorageKey(uid, tourId, clientTourVersion()));
+  } catch {
+    // Retaking the tour succeeded even if the cached entry could not be removed.
+  }
 }
 
 export async function fetchTourIfNeeded(

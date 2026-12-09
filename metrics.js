@@ -26,7 +26,10 @@ const metricsMiddleware = (req, res, next) => {
   
   res.on('finish', () => {
     const duration = (Date.now() - start) / 1000;
-    const path = req.route ? req.route.path : req.path;
+    // Requests rejected before routing must not create a series per raw path.
+    const path = res.statusCode === 429
+      ? 'rate_limited'
+      : (req.route ? req.route.path : req.path);
     httpRequestDuration.observe({
       method: req.method,
       path: path,
@@ -116,7 +119,7 @@ const authDuration = new promClient.Histogram({
 const rateLimitHits = new promClient.Counter({
   name: 'simulator_rate_limit_hits_total',
   help: 'Total number of rate limit hits',
-  labelNames: ['endpoint'],
+  labelNames: ['limiter'],
   registers: [register]
 });
 
@@ -210,7 +213,7 @@ setInterval(() => {
       sessionLastInteractionMap.delete(sessionId);
     }
   }
-}, 5 * 60 * 1000); // Run cleanup every 5 minutes
+}, 5 * 60 * 1000).unref(); // Background cleanup should not keep the process alive.
 
 /**
  * Track a session interaction

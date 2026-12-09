@@ -3,22 +3,25 @@ import Error from './Error';
 import Selector from './Selector';
 import TokenManager from './TokenManager';
 
-/** Browsers drop keepalive requests whose body is larger than 64 KB. */
+/** Browsers cap the combined size of in-flight keepalive request bodies at 64 KiB. */
 export const KEEPALIVE_MAX_BYTES = 64 * 1024;
 
 interface Request {
   url: string;
+  expectedStatus: number;
   method?: string;
   body?: string;
   keepalive?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface SetOptions {
   /**
    * Ask the browser to finish the request even if the page is closing.
-   * Ignored when the body is larger than `KEEPALIVE_MAX_BYTES`.
+   * Falls back to a normal fetch when the body would exceed the shared keepalive budget.
    */
   keepalive?: boolean;
+  signal?: AbortSignal;
 }
 
 function utf8ByteLength(value: string): number {
@@ -36,6 +39,8 @@ interface PendingRequest {
 }
 
 class Db {
+  private static keepaliveBytesInFlight_ = 0;
+
   private uri_: string;
   private tokenManager_: TokenManager;
 
@@ -65,12 +70,6 @@ class Db {
     this.tokenManager_ = tokenManager;
   }
 
-  private async headers_() {
-    const headers = new Headers();
-    headers.append('Content-Type', 'application/json');
-    if (this.tokenManager_) headers.append('Authorization', `Bearer ${await this.tokenManager_.token()}`);
-    return headers;
-  }
 
   private static async parseError_(res: Response): Promise<Error> {
     const text = await res.text();
@@ -95,12 +94,41 @@ class Db {
   }
 
   private async request_(request: Request) {
-    return await fetch(request.url, {
-      headers: await this.headers_(),
-      method: request.method,
-      body: request.body,
-      keepalive: request.keepalive,
-    });
+    // Start keepalive fetches in the page-hide handler when auth is already available.
+    const cachedToken = request.keepalive ? this.tokenManager_?.cachedToken() : undefined;
+    const token = cachedToken ?? await this.tokenManager_?.token();
+    const bodyBytes = request.keepalive && request.body !== undefined ? utf8ByteLength(request.body) : 0;
+    const keepalive = request.keepalive && Db.fitsKeepalive_(bodyBytes);
+    return this.fetch_(request, token, keepalive, keepalive ? bodyBytes : 0);
+  }
+
+  private static fitsKeepalive_(bodyBytes: number): boolean {
+    return Db.keepaliveBytesInFlight_ + bodyBytes <= KEEPALIVE_MAX_BYTES;
+  }
+
+  private async fetch_(request: Request, token: string | undefined, keepalive: boolean, reservedBytes: number): Promise<Response> {
+    const { signal } = request;
+    if (signal?.aborted) throw signal.reason;
+    const headers = new Headers();
+    headers.append('Content-Type', 'application/json');
+    if (token !== undefined) headers.append('Authorization', `Bearer ${token}`);
+    Db.keepaliveBytesInFlight_ += reservedBytes;
+    try {
+      const res = await fetch(request.url, {
+        headers,
+        method: request.method,
+        body: request.body,
+        keepalive: keepalive ? true : undefined,
+        signal,
+      });
+      if (res.status !== request.expectedStatus) throw await Db.parseError_(res);
+      return res;
+    } finally {
+      // Chromium can still count these bytes after fetch settles, until a later task.
+      if (reservedBytes > 0) {
+        setTimeout(() => { Db.keepaliveBytesInFlight_ -= reservedBytes; }, 0);
+      }
+    }
   }
 
   private static outstandingPromise_<T = unknown>(): [Promise<T>, OutstandingPromise<T>] {
@@ -116,16 +144,29 @@ class Db {
     return [promise, ret];
   }
 
-  async set<T>({ collection, id }: Selector, value: T, partialUpdate?: boolean, options?: SetOptions): Promise<void> {
-    const body = JSON.stringify(value);
-    const keepalive = options?.keepalive === true && utf8ByteLength(body) <= KEEPALIVE_MAX_BYTES;
-    const request: Request = {
+  private setRequest_<T>({ collection, id }: Selector, value: T, partialUpdate?: boolean, options?: SetOptions): Request {
+    return {
       url: `${this.uri_}/${collection}/${id}`,
+      expectedStatus: 204,
       method: partialUpdate ? 'PATCH' : 'POST',
-      body,
-      keepalive: keepalive ? true : undefined,
+      body: JSON.stringify(value),
+      keepalive: options?.keepalive,
+      signal: options?.signal,
     };
+  }
 
+  /** Starts a keepalive write now, or returns undefined without sending anything. */
+  trySetKeepalive<T>(selector: Selector, value: T, signal?: AbortSignal): Promise<void> | undefined {
+    const token = this.tokenManager_?.cachedToken();
+    if (token === undefined) return;
+    const request = this.setRequest_(selector, value, false, { keepalive: true, signal });
+    const bodyBytes = request.body === undefined ? 0 : utf8ByteLength(request.body);
+    if (!Db.fitsKeepalive_(bodyBytes)) return;
+    return this.fetch_(request, token, true, bodyBytes).then<void>(() => undefined);
+  }
+
+  async set<T>(selector: Selector, value: T, partialUpdate?: boolean, options?: SetOptions): Promise<void> {
+    const request = this.setRequest_(selector, value, partialUpdate, options);
     let promise: Promise<Response>;
     if (!this.tokenManager_) {
       const [outPromise, outstandingPromise] = Db.outstandingPromise_<Response>();
@@ -135,14 +176,13 @@ class Db {
       promise = this.request_(request);
     }
 
-    return promise.then(async res => {
-      if (res.status !== 204) throw await Db.parseError_(res);
-    });
+    await promise;
   }
 
   async delete({ collection, id }: Selector): Promise<void> {
     const request: Request = {
       url: `${this.uri_}/${collection}/${id}`,
+      expectedStatus: 204,
       method: 'DELETE',
       keepalive: true,
     };
@@ -157,15 +197,13 @@ class Db {
       promise = this.request_(request);
     }
 
-
-    return promise.then(async res => {
-      if (res.status !== 204) throw await Db.parseError_(res);
-    });
+    await promise;
   }
 
   async get<T>({ collection, id }: Selector): Promise<T> {
     const request: Request = {
       url: `${this.uri_}/${collection}/${id}`,
+      expectedStatus: 200,
     };
 
     let promise: Promise<Response>;
@@ -177,15 +215,14 @@ class Db {
       promise = this.request_(request);
     }
 
-    return promise.then(async res => {
-      if (res.status !== 200) throw await Db.parseError_(res);
-      return await res.json() as T;
-    });
+    const res = await promise;
+    return await res.json() as T;
   }
 
   async list<T>(collection: string): Promise<Dict<T>> {
     const request: Request = {
       url: `${this.uri_}/${collection}`,
+      expectedStatus: 200,
     };
 
     let promise: Promise<Response>;
@@ -197,10 +234,8 @@ class Db {
       promise = this.request_(request);
     }
 
-    return promise.then(async res => {
-      if (res.status !== 200) throw await Db.parseError_(res);
-      return await res.json() as Dict<T>;
-    });
+    const res = await promise;
+    return await res.json() as Dict<T>;
   }
 }
 

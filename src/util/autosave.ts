@@ -2,9 +2,9 @@
  * Shared autosave for the challenge pages.
  *
  * `markDirty()` saves once changes pause for 3 seconds, or after at most
- * 60 seconds of continuous changes. `flush()` saves immediately and resolves
- * when that save — and one trailing save, if something changed while it was
- * in flight — has been confirmed. Nothing is sent when there is nothing new.
+ * 60 seconds of continuous changes. `flush()` saves immediately and can request
+ * a trailing save, even when another trailing save is already in flight. It
+ * waits for confirmation of the requested saves. Nothing is sent when all edits are confirmed.
  * Hiding or closing the page flushes with `keepalive`. A failed save stays
  * dirty and retries after 5 seconds, 15 seconds, then every 60 seconds.
  */
@@ -12,18 +12,20 @@
 const DEFAULT_IDLE_MS = 3 * 1000;
 const DEFAULT_MAX_WAIT_MS = 60_000;
 const DEFAULT_RETRY_DELAYS_MS = [5000, 15_000, 60_000];
-/** Stop a runaway chain; the idle timer picks up anything still unsaved. */
-const MAX_CHAINED_SAVES = 8;
 
 export interface AutosaveSaveOptions {
   keepalive: boolean;
+}
+
+export interface AutosaveFlushOptions {
+  keepalive?: boolean;
 }
 
 export interface AutosaveControllerOptions {
   /** Persist the current value. Reject when the server does not confirm. */
   save: (options: AutosaveSaveOptions) => Promise<void>;
   /**
-   * When provided, a request is sent only while this returns true.
+   * When provided, this gates new saves; keepalive can also resend an unconfirmed save.
    * After a successful save it must return false unless a newer edit landed.
    * When omitted, dirtiness is tracked from `markDirty()` calls.
    */
@@ -31,6 +33,15 @@ export interface AutosaveControllerOptions {
   idleMs?: number;
   maxWaitMs?: number;
   retryDelaysMs?: number[];
+  onDispose?: () => void;
+}
+
+interface SaveRun {
+  keepalive: boolean;
+  allowTrailing: boolean;
+  generation: number;
+  promise: Promise<void>;
+  resolve: (replacement?: Promise<void>) => void;
 }
 
 export class AutosaveController {
@@ -39,17 +50,17 @@ export class AutosaveController {
   private readonly idleMs_: number;
   private readonly maxWaitMs_: number;
   private readonly retryDelaysMs_: number[];
+  private readonly onDispose_: (() => void) | undefined;
 
   private generation_ = 0;
   private savedGeneration_ = 0;
   private failureCount_ = 0;
-  private saving_ = false;
+  private disposeWhenClean_ = false;
   private disposed_ = false;
-  private followUpKeepalive_ = false;
   private idleTimer_: ReturnType<typeof setTimeout> | undefined;
   private maxTimer_: ReturnType<typeof setTimeout> | undefined;
   private retryTimer_: ReturnType<typeof setTimeout> | undefined;
-  private inFlight_: Promise<void> | undefined;
+  private inFlight_: SaveRun | undefined;
 
   private readonly onVisibility_ = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -67,6 +78,7 @@ export class AutosaveController {
     this.idleMs_ = options.idleMs ?? DEFAULT_IDLE_MS;
     this.maxWaitMs_ = options.maxWaitMs ?? DEFAULT_MAX_WAIT_MS;
     this.retryDelaysMs_ = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+    this.onDispose_ = options.onDispose;
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onVisibility_);
@@ -78,23 +90,37 @@ export class AutosaveController {
 
   /** Schedule a save after the idle delay, bounded by the maximum wait. */
   markDirty(): void {
-    if (this.disposed_) return;
+    if (this.disposed_ || this.disposeWhenClean_) return;
     this.generation_ += 1;
     this.schedule_();
   }
 
   /**
-   * Save now if anything changed. Resolves when the server has confirmed the
-   * latest value, including a save that was already in flight and a single
-   * trailing save for edits that landed during it.
+   * Save now if anything changed. If a save is already in flight, wait for it
+   * and request a trailing save for any remaining edits. Edits during that
+   * trailing save are debounced unless another flush requests a follow-up.
+   * A keepalive flush can supersede an unconfirmed save without waiting for it.
    */
-  flush(options?: { keepalive?: boolean }): Promise<void> {
+  flush(options?: AutosaveFlushOptions): Promise<void> {
     if (this.disposed_) return Promise.resolve();
-    return this.requestSave_(options?.keepalive ?? false);
+    return this.requestSave_(options?.keepalive ?? false, true);
+  }
+
+  /** Flush now, retaining retries and keepalive until there is nothing left to save. */
+  flushAndDispose(): void {
+    if (this.disposed_ || this.disposeWhenClean_) return;
+    this.disposeWhenClean_ = true;
+    void this.flush().catch(() => undefined);
+  }
+
+  /** Cancel deferred disposal when an owner reattaches to the controller. */
+  resume(): void {
+    this.disposeWhenClean_ = false;
   }
 
   /** Drop timers and page listeners. An in-flight save is left to finish. */
   dispose(): void {
+    if (this.disposed_) return;
     this.disposed_ = true;
     this.clearSchedule_();
     this.clearRetry_();
@@ -104,6 +130,7 @@ export class AutosaveController {
     if (typeof window !== 'undefined') {
       window.removeEventListener('pagehide', this.onPageHide_);
     }
+    this.onDispose_?.();
   }
 
   private shouldPersist_(): boolean {
@@ -156,54 +183,64 @@ export class AutosaveController {
     }, delay);
   }
 
-  private requestSave_(keepalive: boolean): Promise<void> {
-    if (this.saving_) {
-      if (keepalive) this.followUpKeepalive_ = true;
-      return this.inFlight_ ?? Promise.resolve();
+  private requestSave_(keepalive: boolean, allowTrailing = false): Promise<void> {
+    const previous = this.inFlight_;
+    if (previous) {
+      // An unconfirmed normal request may be canceled on unload, even without newer edits.
+      const shouldReplace = keepalive && (!previous.keepalive ||
+        (this.isDirtyFn_ ? this.isDirtyFn_() : this.generation_ !== previous.generation));
+      if (!shouldReplace) {
+        if (allowTrailing) previous.allowTrailing = true;
+        return previous.promise;
+      }
+    } else if (!this.shouldPersist_()) {
+      if (this.disposeWhenClean_) this.dispose();
+      return Promise.resolve();
     }
-    if (!this.shouldPersist_()) return Promise.resolve();
+
     this.clearSchedule_();
     this.clearRetry_();
-    const run = this.persist_(keepalive);
+    let resolve!: SaveRun['resolve'];
+    let reject!: (error: unknown) => void;
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    const run: SaveRun = { keepalive, allowTrailing, generation: this.generation_, promise, resolve };
     this.inFlight_ = run;
-    return run;
+    // Existing flush callers wait for the replacement, not the superseded request.
+    previous?.resolve(promise);
+    void this.persist_(run).then(() => resolve(), reject);
+    return promise;
   }
 
-  private async persist_(initialKeepalive: boolean): Promise<void> {
-    this.saving_ = true;
-    let chained = 0;
-    let pendingKeepaliveUpgrade = false;
-    let keepalive = initialKeepalive;
+  private async persist_(run: SaveRun): Promise<void> {
     try {
       for (;;) {
-        const dirty = this.shouldPersist_();
-        if (!dirty && !pendingKeepaliveUpgrade) return;
-        if (chained >= MAX_CHAINED_SAVES) {
-          this.schedule_();
-          return;
-        }
-        chained += 1;
-        const generationAtStart = this.generation_;
-        const sentKeepalive = keepalive || pendingKeepaliveUpgrade;
-        pendingKeepaliveUpgrade = false;
+        run.generation = this.generation_;
         try {
-          await this.save_({ keepalive: sentKeepalive });
+          await this.save_({ keepalive: run.keepalive });
         } catch (error) {
+          if (this.inFlight_ !== run) return;
           this.scheduleRetry_();
           throw error;
         }
+        if (this.inFlight_ !== run) return;
         this.failureCount_ = 0;
-        if (this.isDirtyFn_ === undefined && this.generation_ === generationAtStart) {
-          this.savedGeneration_ = generationAtStart;
+        this.savedGeneration_ = run.generation;
+        if (!this.shouldPersist_()) {
+          if (this.disposeWhenClean_) this.dispose();
+          return;
         }
-        if (this.followUpKeepalive_ && !sentKeepalive) pendingKeepaliveUpgrade = true;
-        this.followUpKeepalive_ = false;
-        if (!this.shouldPersist_() && !pendingKeepaliveUpgrade) return;
-        keepalive = sentKeepalive || pendingKeepaliveUpgrade;
+        if (!run.allowTrailing) break;
+        // Consume the follow-up; a flush during the next save can request another.
+        run.allowTrailing = false;
+        this.clearSchedule_();
       }
+      // Keep the deadlines set by edits in flight, unless the idle timer already fired.
+      if (this.idleTimer_ === undefined) this.schedule_();
     } finally {
-      this.saving_ = false;
-      this.inFlight_ = undefined;
+      if (this.inFlight_ === run) this.inFlight_ = undefined;
     }
   }
 }

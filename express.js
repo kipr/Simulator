@@ -23,6 +23,8 @@ const createLimitedChallengeCompletionsRouter = require('./limitedChallengeCompl
 const createClassroomsRouter = require('./classrooms');
 const createGuidedTourRouter = require('./guidedTour');
 const createRateLimits = require('./rateLimits');
+const metrics = require('./metrics');
+const { logCompilation, logFeedback } = require('./logger');
 const legacyModelPaths = new Map(Object.entries(require('./legacyModelPaths.json')));
 let config;
 try {
@@ -34,42 +36,7 @@ try {
 
 app.set('trust proxy', true);
 
-// Session middleware for generating session IDs
-app.use(
-  session({
-    secret: config.server.sessionSecret || 'kipr-simulator-session-secret',
-    resave: false,
-    saveUninitialized: true,
-    cookie: {
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production' ? true : false, // Enforce secure cookies in production
-    },
-    name: 'kipr_session',
-  }),
-);
-
-// CSRF protection - skip for API routes that use Bearer token authentication
-app.use((req, res, next) => {
-  // Skip CSRF for API routes that use Bearer tokens (CSRF-safe by design)
-  // Also skip for compile and feedback endpoints (no auth, CSRF-safe)
-  if (
-    req.path.startsWith('/api/') ||
-    req.path === '/compile' ||
-    req.path === '/feedback'
-  ) {
-    return next();
-  }
-  // Apply CSRF protection to other routes
-  csrf()(req, res, next);
-});
-
-// Metrics collection
-const metrics = require('./metrics');
 app.use(metrics.metricsMiddleware);
-
-// Logging
-const { logCompilation, logFeedback } = require('./logger');
 
 // Public files, in mount order. Non-HTML files are served before the rate
 // limiters (see rateLimits.js); the same mounts are repeated after the routes
@@ -164,9 +131,39 @@ app.use((req, res, next) => {
 
 app.use(morgan('combined'));
 
-// Separate per-IP limits for pages and for backend work; public files are
-// served here without spending either.
+// Serve public assets and reject over-limit requests before session and CSRF
+// handling so neither creates a session for cookieless requests.
 app.use(createRateLimits({ publicFiles }));
+
+// Session middleware for generating session IDs
+app.use(
+  session({
+    secret: config.server.sessionSecret || 'kipr-simulator-session-secret',
+    resave: false,
+    saveUninitialized: true,
+    cookie: {
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production' ? true : false, // Enforce secure cookies in production
+    },
+    name: 'kipr_session',
+  }),
+);
+
+// CSRF protection - skip for API routes that use Bearer token authentication
+app.use((req, res, next) => {
+  // Skip CSRF for API routes that use Bearer tokens (CSRF-safe by design)
+  // Also skip for compile and feedback endpoints (no auth, CSRF-safe)
+  if (
+    req.path.startsWith('/api/') ||
+    req.path === '/compile' ||
+    req.path === '/feedback'
+  ) {
+    return next();
+  }
+  // Apply CSRF protection to other routes
+  csrf()(req, res, next);
+});
 
 app.use(bodyParser.json());
 

@@ -54,7 +54,7 @@ function createRateLimits({
       limit,
       skip,
       handler: (req, res) => {
-        metrics.rateLimit.hits.inc({ endpoint: req.path });
+        metrics.rateLimit.hits.inc({ limiter: name });
         logRateLimit({
           limiter: name,
           endpoint: req.path,

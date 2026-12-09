@@ -341,15 +341,16 @@ class Root extends React.Component<Props, State> {
 
     this.editorRef = React.createRef();
     this.overlayLayoutRef = React.createRef();
-    Space.getInstance().scene = Async.latestValue(props.scene) || Scene.EMPTY;
   }
 
   async componentDidMount() {
+    const space = Space.getInstance();
+    // Leave the outgoing page's scene intact until it unmounts.
+    space.scene = Async.latestValue(this.props.scene) || Scene.EMPTY;
+
     const currentUser = auth.currentUser.uid;
     WorkerInstance.onStopped = this.onStopped_;
     WorkerInstance.onStarted = this.onStarted_;
-
-    const space = Space.getInstance();
     space.onSetNodeBatch = this.props.onSetNodeBatch;
     space.onSelectNodeId = this.props.onSelectNodeId;
     space.onNodeAdd = this.props.onNodeAdd;
