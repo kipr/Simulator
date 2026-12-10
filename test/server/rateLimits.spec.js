@@ -294,6 +294,37 @@ describe('separate budgets', () => {
   });
 });
 
+describe('HTTP request metrics', () => {
+  it('groups static files and app fallback responses under a fixed path label', async () => {
+    for (const requestPath of ['/random-1', '/random-2']) {
+      const response = await get(requestPath);
+      expect(response.status).toBe(200);
+      expect(response.body).toBe('<html>app</html>');
+    }
+    const asset = await get('/js/app.js');
+    expect(asset.status).toBe(200);
+    expect(asset.body).toBe('app');
+    expect((await send('POST', '/COMPILE')).status).toBe(200);
+
+    const duration = await metrics.register.getSingleMetric('http_request_duration_seconds').get();
+    const counts = duration.values.filter(({ metricName }) =>
+      metricName === 'http_request_duration_seconds_count',
+    );
+    expect(counts).toEqual([
+      {
+        metricName: 'http_request_duration_seconds_count',
+        labels: { method: 'GET', path: 'unmatched', status_code: 200 },
+        value: 3,
+      },
+      {
+        metricName: 'http_request_duration_seconds_count',
+        labels: { method: 'POST', path: '/compile', status_code: 200 },
+        value: 1,
+      },
+    ]);
+  });
+});
+
 describe('rate limit responses', () => {
   it.each([
     ['page', 'GET', '/', LIMIT],

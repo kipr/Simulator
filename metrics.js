@@ -26,10 +26,10 @@ const metricsMiddleware = (req, res, next) => {
   
   res.on('finish', () => {
     const duration = (Date.now() - start) / 1000;
-    // Requests rejected before routing must not create a series per raw path.
+    // Use route templates or fixed labels, never raw request paths.
     const path = res.statusCode === 429
       ? 'rate_limited'
-      : (req.route ? req.route.path : req.path);
+      : (req.route ? req.route.path : 'unmatched');
     httpRequestDuration.observe({
       method: req.method,
       path: path,
