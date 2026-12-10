@@ -7,7 +7,7 @@ const http = require('http');
 
 jest.mock('../../config', () => ({
   get: () => ({
-    server: { port: 0, dependencies: {} },
+    server: { port: 0, dependencies: {}, assetRateLimit: 2 },
     caching: { staticMaxAge: 60000 },
     dbUrl: 'http://localhost',
     firebase: {},
@@ -50,15 +50,18 @@ const request = (method, path) => new Promise((resolve, reject) => {
   req.end();
 });
 
-it('serves cookieless public asset requests without storing sessions', async () => {
+it('serves and rate-limits cookieless public asset requests without storing sessions', async () => {
   const storeSession = jest.spyOn(MemoryStore.prototype, 'set');
   for (const method of ['GET', 'HEAD']) {
     const res = await request(method, '/static/icons/favicon-32x32.png');
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toBe('image/png');
     expect(res.headers['set-cookie']).toBeUndefined();
-    expect(res.headers['x-ratelimit-remaining']).toBeUndefined();
+    expect(res.headers['x-ratelimit-limit']).toBe('2');
   }
+  const limited = await request('GET', '/favicon.ico');
+  expect(limited.statusCode).toBe(429);
+  expect(limited.headers['set-cookie']).toBeUndefined();
   expect(storeSession).not.toHaveBeenCalled();
 });
 

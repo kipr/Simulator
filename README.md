@@ -154,6 +154,7 @@ The server can be configured using environment variables. Some variables are req
 | Variable | Description | Default value | Required |
 | -------- | ----------- | ------------- | -------- |
 | `SERVER_PORT` | The port on which to listen for requests | `3000` | no |
+| `ASSET_RATE_LIMIT` | Maximum public asset requests per IP per 15 minutes (positive integer, independent of page and backend limits) | `5000` | no |
 | `CACHING_STATIC_MAX_AGE` | The max duration (in ms) to allow static assets to be cached | `3600000` (1 hr) | no |
 | `FEEDBACK_WEBHOOK_URL` | The url for the discord webhook to send feedback to | | no |
 | `API_URL` | The url for the KIPR database server | `https://db-prerelease.botballacademy.org` | no |
@@ -161,6 +162,10 @@ The server can be configured using environment variables. Some variables are req
 | `FIREBASE_SERVICE_ACCOUNT_KEY_STRING` | Firebase service account key JSON (as a string) | | yes* |
 | `MAILGUN_API_KEY` | API key for Mailgun service | | no |
 | `MAILGUN_DOMAIN` | Domain used for Mailgun emails | | no |
+
+The per-IP limits use Express's trusted proxy configuration. In production, keep the
+origin reachable only through a trusted reverse proxy that replaces incoming
+`X-Forwarded-For` with the actual client address (or a verified upstream chain).
 
 ## Using a local `database` service
 

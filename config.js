@@ -39,6 +39,9 @@ module.exports = {
       appName: "Simulator",
       server: {
         port: getEnvVarOrDefault("SERVER_PORT", 3000),
+        assetRateLimit: process.env.ASSET_RATE_LIMIT === undefined
+          ? undefined
+          : Number(process.env.ASSET_RATE_LIMIT),
         feedbackWebhookURL: getEnvVarOrDefault("FEEDBACK_WEBHOOK_URL", ""),
         dependencies,
       },

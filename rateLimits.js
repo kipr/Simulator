@@ -1,6 +1,7 @@
 /* eslint-env node */
 
 const express = require('express');
+const { stat } = require('fs/promises');
 const path = require('path');
 const RateLimit = require('express-rate-limit');
 const metrics = require('./metrics');
@@ -10,7 +11,7 @@ const { logRateLimit } = require('./logger');
 // buckets and one kind of request can't spend another's quota:
 //
 // - backend: /api (including the database proxy), /compile and /feedback
-// - public files: existing non-HTML files fetched with GET or HEAD; not limited
+// - asset: existing non-HTML public files fetched with GET or HEAD
 // - page: everything else, including HTML pages, app routes, missing files,
 //   directories and requests with other methods
 
@@ -20,17 +21,26 @@ const BACKEND_PATH = /^\/(?:api|compile|feedback)(?:\/|$)/i;
 
 const isBackendRequest = (req) => BACKEND_PATH.test(req.path);
 
-// Resolves a mount-relative path the way `send` does (decode, then normalize),
-// so variants such as /index%2Ehtml or /index.html/. are still seen as HTML.
-const isAssetPath = (relativePath) => {
+// Match express.static's direct file lookup: decode before normalizing, and
+// retain trailing slashes so a request for a file with a slash still misses.
+const getAssetPath = (pathname, root, dotfiles) => {
   let decoded;
   try {
-    decoded = decodeURIComponent(relativePath);
+    decoded = decodeURIComponent(pathname);
   } catch {
-    return false;
+    return;
   }
-  const resolved = path.posix.normalize(`./${decoded}`).replace(/\/+$/, '');
-  return !/\.html?$/i.test(resolved);
+  if (decoded.includes('\0')) return;
+
+  const relative = decoded ? path.normalize(`.${path.sep}${decoded}`) : '';
+  if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(relative)) return;
+  if (
+    dotfiles !== 'allow' &&
+    relative.split(path.sep).some((part) => part.startsWith('.') && part !== '.')
+  ) return;
+
+  const file = path.join(root, relative);
+  return /\.html?[\\/]*$/i.test(file) ? undefined : file;
 };
 
 /**
@@ -40,24 +50,30 @@ const isAssetPath = (relativePath) => {
  * @param {Array<{mount: string, root: string, options?: Object}>} options.publicFiles
  *   express.static mounts whose non-HTML files are public assets
  * @param {number} [options.windowMs] Length of the rate limit window
- * @param {number} [options.limit] Requests per window per IP, for each bucket
+ * @param {number} [options.limit] Requests per window per IP for page and backend, each
+ * @param {number} [options.assetLimit] Requests per window per IP for public files
  * @returns {express.Router}
  */
 function createRateLimits({
   publicFiles,
   windowMs = 15 * 60 * 1000,
   limit = 1000,
+  assetLimit = 5000,
 }) {
-  const createLimiter = (name, skip) =>
+  if (!Number.isSafeInteger(assetLimit) || assetLimit < 1) {
+    throw new TypeError('ASSET_RATE_LIMIT must be a positive integer');
+  }
+
+  const createLimiter = (name, bucketLimit, skip) =>
     RateLimit({
       windowMs,
-      limit,
+      limit: bucketLimit,
       skip,
       handler: (req, res) => {
         metrics.rateLimit.hits.inc({ limiter: name });
         logRateLimit({
           limiter: name,
-          endpoint: req.path,
+          endpoint: req.originalUrl.split('?')[0],
           ip: req.ip,
           userId: req.user?.uid,
         });
@@ -67,22 +83,42 @@ function createRateLimits({
       },
     });
 
-  // Serves regular files only: no directory indexes or redirects, and no HTML.
-  // Whatever isn't served here falls through to the page limiter.
+  // Find a file before charging the asset bucket. Misses still reach the page
+  // limiter, and hits still use express.static for HTTP caching and ranges.
   const assets = express.Router();
+  const limitAsset = createLimiter('asset', assetLimit);
   for (const { mount, root, options } of publicFiles) {
-    const serve = express.static(root, {
+    const absoluteRoot = path.resolve(root);
+    const serve = express.static(absoluteRoot, {
       ...options,
+      extensions: false,
       index: false,
       redirect: false,
     });
-    assets.use(mount, (req, res, next) =>
-      (isAssetPath(req.path) ? serve(req, res, next) : next()),
-    );
+    assets.use(mount, async (req, res, next) => {
+      // Express supplies '/' for a bare mount, including single-file mounts.
+      const pathname = req.path === '/' && !req.originalUrl.split('?')[0].endsWith('/')
+        ? ''
+        : req.path;
+      const file = getAssetPath(pathname, absoluteRoot, options?.dotfiles);
+      if (!file) return next();
+      try {
+        if (!(await stat(file)).isFile()) return next();
+      } catch (err) {
+        if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG'].includes(err.code)) return next();
+        return next(err);
+      }
+      // If the file disappears between lookup and serving, exit the asset pass
+      // so the same request can't spend its asset quota again at another mount.
+      return limitAsset(req, res, (err) => {
+        if (err) return next(err);
+        return serve(req, res, (serveErr) => next(serveErr || 'router'));
+      });
+    });
   }
 
   const router = express.Router();
-  router.use(createLimiter('backend', (req) => !isBackendRequest(req)));
+  router.use(createLimiter('backend', limit, (req) => !isBackendRequest(req)));
   router.use((req, res, next) => {
     if (
       isBackendRequest(req) ||
@@ -92,7 +128,7 @@ function createRateLimits({
     }
     assets(req, res, next);
   });
-  router.use(createLimiter('page', isBackendRequest));
+  router.use(createLimiter('page', limit, isBackendRequest));
   return router;
 }
 

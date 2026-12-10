@@ -38,9 +38,9 @@ app.set('trust proxy', true);
 
 app.use(metrics.metricsMiddleware);
 
-// Public files, in mount order. Non-HTML files are served before the rate
-// limiters (see rateLimits.js); the same mounts are repeated after the routes
-// for HTML pages and directory redirects.
+// Public files, in mount order. Existing non-HTML files have their own quota
+// (see rateLimits.js); the same mounts are repeated after the routes for HTML
+// pages and directory redirects.
 const publicFiles = [
   // Browsers request /favicon.ico on their own; without this it falls through
   // to the app HTML.
@@ -133,7 +133,7 @@ app.use(morgan('combined'));
 
 // Serve public assets and reject over-limit requests before session and CSRF
 // handling so neither creates a session for cookieless requests.
-app.use(createRateLimits({ publicFiles }));
+app.use(createRateLimits({ publicFiles, assetLimit: config.server.assetRateLimit }));
 
 // Session middleware for generating session IDs
 app.use(
@@ -557,7 +557,7 @@ app.get('/metrics', async (req, res) => {
   }
 });
 
-// Public files not served before the rate limiters: HTML pages (including
+// Public files not served by the early asset pass: HTML pages (including
 // dist/index.html for /) and directory redirects.
 for (const { mount, root, options } of publicFiles) {
   app.use(mount, express.static(root, options));
