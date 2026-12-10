@@ -39,7 +39,9 @@ const getAssetPath = (pathname, root, dotfiles) => {
     relative.split(path.sep).some((part) => part.startsWith('.') && part !== '.')
   ) return;
 
-  const file = path.join(root, relative);
+  const file = path.resolve(root, relative);
+  const rootRelative = path.relative(root, file);
+  if (rootRelative.startsWith('..') || path.isAbsolute(rootRelative)) return;
   return /\.html?[\\/]*$/i.test(file) ? undefined : file;
 };
 
