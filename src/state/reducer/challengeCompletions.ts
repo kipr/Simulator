@@ -11,6 +11,7 @@ import Selector from '../../db/Selector';
 import db from '../../db';
 
 import { deferAfterReducer, errorToAsyncError, mutate } from './util';
+import CompletionSaves from './completionSaves';
 import construct from '../../util/redux/construct';
 import Dict from '../../util/objectOps/Dict';
 import { ReferenceFramewUnits } from '../../util/math/unitMath';
@@ -60,6 +61,8 @@ export namespace ChallengeCompletionsAction {
   export interface SaveChallengeCompletion {
     type: 'challenge-completions/save-challenge-completion';
     challengeId: string;
+    /** Sent when the page is hiding or closing so the browser finishes the request. */
+    keepalive?: boolean;
   }
 
   export const saveChallengeCompletion = construct<SaveChallengeCompletion>('challenge-completions/save-challenge-completion');
@@ -215,11 +218,33 @@ const create = async (challengeId: string, next: Async.Creating<ChallengeComplet
   }
 };
 
-const save = async (challengeId: string, current: Async.Saveable<ChallengeCompletionBrief, ChallengeCompletion>) => {
-  try {
-    await db.set(Selector.challengeCompletion(challengeId), current.value);
+const challengeCompletionSaves = new CompletionSaves<ChallengeCompletion>();
 
-    const latest = Async.latestValue(store.getState().challengeCompletions[challengeId]);
+/** The current in-flight save for `challengeId`, if any. */
+export function challengeCompletionSaveInflight(challengeId: string): Promise<void> | undefined {
+  return challengeCompletionSaves.inflight(challengeId);
+}
+
+const getSaveEntry = (challengeId: string, original: ChallengeCompletion) => {
+  const entry = store.getState().challengeCompletions[challengeId];
+  if (
+    (entry?.type === Async.Type.Saving || entry?.type === Async.Type.Saveable) &&
+    entry.original === original
+  ) return entry;
+};
+
+const finishSave = async (
+  challengeId: string,
+  current: Async.Saveable<ChallengeCompletionBrief, ChallengeCompletion>,
+  pending: Promise<void>,
+  isCurrent: () => boolean,
+) => {
+  try {
+    await pending;
+    if (!isCurrent()) return;
+    const entry = getSaveEntry(challengeId, current.original);
+    if (!entry) return;
+    const latest = entry.value;
 
     let next: AsyncChallengeCompletion;
     if (latest === current.value) {
@@ -239,17 +264,22 @@ const save = async (challengeId: string, current: Async.Saveable<ChallengeComple
       challengeId,
     }));
   } catch (error) {
-    store.dispatch(ChallengeCompletionsAction.setChallengeCompletionInternal({
-      challengeCompletion: Async.saveFailed({
-        brief: current.brief,
-        original: current.original,
-        value: current.value,
-        error: errorToAsyncError(error),
-      }),
-      challengeId,
-    }));
+    const entry = isCurrent() && getSaveEntry(challengeId, current.original);
+    if (entry) {
+      store.dispatch(ChallengeCompletionsAction.setChallengeCompletionInternal({
+        challengeCompletion: Async.saveFailed({
+          brief: current.brief,
+          original: current.original,
+          value: entry.value,
+          error: errorToAsyncError(error),
+        }),
+        challengeId,
+      }));
+    }
+    throw error;
   }
 };
+
 
 const load = async (challengeId: string, current: AsyncChallengeCompletion | undefined) => {
   const brief = Async.brief(current);
@@ -282,10 +312,12 @@ const remove = async (challengeId: string, next: Async.Deleting<ChallengeComplet
 export const reduceChallengeCompletions = (state: ChallengeCompletions = DEFAULT_CHALLENGE_COMPLETIONS, action: ChallengeCompletionsAction): ChallengeCompletions => {
   switch (action.type) {
     case 'challenge-completions/load-challenge-completion': {
-      void load(action.challengeId, state[action.challengeId]);
+      const current = state[action.challengeId];
+      if (challengeCompletionSaves.inflight(action.challengeId) !== undefined) return state;
+      void load(action.challengeId, current);
       return {
         ...state,
-        [action.challengeId]: Async.loading({ brief: Async.brief(state[action.challengeId]) }),
+        [action.challengeId]: Async.loading({ brief: Async.brief(current) }),
       };
     }
     case 'challenge-completions/create-challenge-completion': {
@@ -298,8 +330,29 @@ export const reduceChallengeCompletions = (state: ChallengeCompletions = DEFAULT
     }
     case 'challenge-completions/save-challenge-completion': {
       const current = state[action.challengeId];
-      if (current.type !== Async.Type.Saveable) return state;
-      void save(action.challengeId, current);
+      const keepalive = action.keepalive === true;
+      if (!current) return state;
+      if (
+        current.type !== Async.Type.Saveable &&
+        current.type !== Async.Type.SaveFailed &&
+        !(keepalive && current.type === Async.Type.Saving)
+      ) return state;
+      const saveable: Async.Saveable<ChallengeCompletionBrief, ChallengeCompletion> = {
+        type: Async.Type.Saveable,
+        brief: current.brief,
+        original: current.original,
+        value: current.value,
+      };
+      if (!challengeCompletionSaves.start(
+        action.challengeId, saveable.value, keepalive,
+        (mode, signal) => {
+          const selector = Selector.challengeCompletion(action.challengeId);
+          if (mode === 'replacement') return db.trySetKeepalive(selector, saveable.value, signal);
+          if (mode === 'reconcile' && !getSaveEntry(action.challengeId, saveable.original)) return;
+          return db.set(selector, saveable.value, false, { keepalive, signal });
+        },
+        (pending, isCurrent) => finishSave(action.challengeId, saveable, pending, isCurrent),
+      )) return state;
       return {
         ...state,
         [action.challengeId]: Async.saving({

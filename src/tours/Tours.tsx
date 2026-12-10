@@ -69,6 +69,9 @@ export type TourStep = {
   /** If set with advanceOnTargetClick, listen for clicks on this target instead of targetKey (spotlight still uses targetKey). */
   advanceClickTargetKey?: string;
 
+  /** Advance when the student clicks the target instead of the Next button. */
+  advanceOnTargetClick?: boolean;
+
   /** If false, overlay blocks interaction with the target (default true lets clicks pass through the hole) */
   allowTargetInteraction?: boolean;
 

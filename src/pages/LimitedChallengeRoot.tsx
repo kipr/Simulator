@@ -4,8 +4,6 @@ import { styled } from 'styletron-react';
 import { Message } from 'ivygate/dist/src';
 import { applyObjectPatch, createObjectPatch, ObjectPatch, OuterObjectPatch } from 'symmetry';
 
-import { signOutOfApp } from '../firebase/modules/auth';
-
 import WorkerInstance from '../programming/WorkerInstance';
 import compile from '../programming/compiler/compile';
 import ProgrammingLanguage from '../programming/compiler/ProgrammingLanguage';
@@ -33,7 +31,9 @@ import store, { State as ReduxState } from '../state';
 import { ScenesAction, AiAction } from '../state/reducer';
 
 import { DocumentationAction } from 'ivygate/dist/src/state/reducer/documentation';
-import { LimitedChallengeCompletionsAction } from '../state/reducer/limitedChallengeCompletions';
+import { LimitedChallengeCompletionsAction, limitedChallengeCompletionSaveInflight } from '../state/reducer/limitedChallengeCompletions';
+import ChallengeAutosave, { waitForCompletionSaves } from '../util/challengeAutosave';
+import { createChallengeLogout } from '../util/challengeLogout';
 import { sendMessage, SendMessageParams } from '../util/ai';
 
 import Scene, { AsyncScene } from '../state/State/Scene';
@@ -96,9 +96,9 @@ interface RootPrivateProps {
   onChallengeCompletionReset: () => void;
   onChallengeCompletionSetCode: (language: ProgrammingLanguage, code: string) => void;
   onChallengeCompletionSetCurrentLanguage: (language: ProgrammingLanguage) => void;
-  onChallengeCompletionSetRobotLinkOrigins: (robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => void;
-  onChallengeCompletionSave: () => void;
-  onRecordBestCompletion: (runtimeMs: number) => void;
+  onChallengeCompletionSetRobotLinkOrigins: (challengeId: string, robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => void;
+  onChallengeCompletionSave: (challengeId: string, keepalive?: boolean) => void;
+  onRecordBestCompletion: (challengeId: string, runtimeMs: number) => void;
 
   onDocumentationClick: () => void;
   onDocumentationPush: (location: DocumentationLocation) => void;
@@ -281,8 +281,6 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
     this.editorRef = React.createRef();
     this.overlayLayoutRef = React.createRef();
-
-    Space.getInstance().scene = Scene.EMPTY;
   }
 
   private onSetNodeBatch_ = (setNodeBatch: Omit<ScenesAction.SetNodeBatch, 'type' | 'sceneId'>) => {
@@ -349,6 +347,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
       newSuccessCompletion,
       newFailureCompletion
     );
+    this.autosave_.markDirty();
 
     // Track tentative success and handle failure invalidation
     const isSuccess = success && newSuccessCompletion?.exprStates[success.rootId];
@@ -378,14 +377,20 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
         })),
       }));
     }
-
-    this.scheduleSaveChallengeCompletion_();
   };
 
   componentDidMount() {
-    WorkerInstance.onStopped = this.onStopped_;
-
     const space = Space.getInstance();
+    // Don't replace the outgoing page's scene during an interruptible render.
+    space.scene = Scene.EMPTY;
+    this.autosave_ = new ChallengeAutosave(this.props.params.challengeId, {
+      kind: 'limited',
+      isDirty: this.challengeCompletionIsDirty_,
+      snapshot: this.snapshotChallengeCompletion_,
+      save: this.persistChallengeCompletion_,
+    });
+
+    WorkerInstance.onStopped = this.onStopped_;
     space.onSetNodeBatch = this.onSetNodeBatch_;
     space.onSelectNodeId = this.onSelectNodeId_;
     space.onNodeAdd = this.onNodeAdd_;
@@ -402,8 +407,16 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
   }
 
   private initedChallengeCompletionScene_ = false;
+  private autosave_: ChallengeAutosave;
+  private finalizeCompletionTimer_: ReturnType<typeof setTimeout> | undefined;
 
   componentWillUnmount() {
+    if (WorkerInstance.onStopped === this.onStopped_) WorkerInstance.onStopped = undefined;
+
+    // Record any pending result before autosave flushes.
+    this.finalizeCompletion_(this.props.params.challengeId, true);
+    this.autosave_.dispose();
+
     window.removeEventListener('resize', this.onWindowResize_);
     cancelAnimationFrame(this.updateConsoleHandle_);
 
@@ -422,12 +435,15 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
   }
 
   componentDidUpdate(prevProps: Readonly<Props>, prevState: Readonly<RootState>): void {
-    if (this.state.simulatorState.type !== prevState.simulatorState.type) {
-      Space.getInstance().sceneBinding.scriptManager.programStatus = this.state.simulatorState.type === SimulatorState.Type.Running ? 'running' : 'stopped';
+    if (this.props.params.challengeId !== prevProps.params.challengeId) {
+      this.finalizeCompletion_(prevProps.params.challengeId, true);
+      this.setState({ runStartTime: undefined, tentativeSuccessRuntimeMs: undefined });
+      this.autosave_.switchChallenge(this.props.params.challengeId);
+      this.initedChallengeCompletionScene_ = false;
     }
 
-    if (this.props.params.challengeId !== prevProps.params.challengeId) {
-      this.initedChallengeCompletionScene_ = false;
+    if (this.state.simulatorState.type !== prevState.simulatorState.type) {
+      Space.getInstance().sceneBinding.scriptManager.programStatus = this.state.simulatorState.type === SimulatorState.Type.Running ? 'running' : 'stopped';
     }
 
     if (this.props.scene !== prevProps.scene || this.props.challengeCompletion !== prevProps.challengeCompletion) {
@@ -450,17 +466,21 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     this.setState({ windowInnerHeight: window.innerHeight });
   };
 
-  private lastSaveChallengeCompletionTime_ = 0;
-
-  private saveChallengeCompletion_ = () => {
-    this.props.onChallengeCompletionSetRobotLinkOrigins(Space.getInstance().sceneBinding.currentRobotLinkOrigins);
-    this.props.onChallengeCompletionSave();
-    this.lastSaveChallengeCompletionTime_ = Date.now();
+  private challengeCompletionIsDirty_ = (challengeId: string): boolean => {
+    const current = store.getState().limitedChallengeCompletions[challengeId];
+    return current?.type === Async.Type.Saveable || current?.type === Async.Type.SaveFailed;
   };
 
-  private scheduleSaveChallengeCompletion_ = () => {
-    if (Date.now() - this.lastSaveChallengeCompletionTime_ < 1000) return;
-    this.saveChallengeCompletion_();
+  private snapshotChallengeCompletion_ = (challengeId: string): void => {
+    const binding = Space.getInstance().sceneBinding;
+    if (binding) {
+      this.props.onChallengeCompletionSetRobotLinkOrigins(challengeId, binding.currentRobotLinkOrigins);
+    }
+  };
+
+  private persistChallengeCompletion_ = (challengeId: string, keepalive: boolean): Promise<void> => {
+    this.props.onChallengeCompletionSave(challengeId, keepalive);
+    return waitForCompletionSaves(() => limitedChallengeCompletionSaveInflight(challengeId));
   };
 
   private syncChallengeCompletion_ = () => {
@@ -491,7 +511,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
     const sceneDiff = createObjectPatch(Async.latestValue(this.props.scene), savedScene);
     this.props.onChallengeCompletionSceneDiffChange(sceneDiff);
-    this.scheduleSaveChallengeCompletion_();
+    void this.autosave_.flush().catch(() => undefined);
   };
 
   private onStopped_ = () => {
@@ -501,21 +521,22 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
       this.syncChallengeCompletion_();
 
       // Finalize completion after 1 second delay to allow physics to settle
-      setTimeout(() => {
-        this.finalizeCompletion_();
-      }, 1000);
+      clearTimeout(this.finalizeCompletionTimer_);
+      this.finalizeCompletionTimer_ = setTimeout(() => this.finalizeCompletion_(), 1000);
     });
   };
 
-  private finalizeCompletion_ = () => {
-    const { challenge, challengeCompletion } = this.props;
-    const { tentativeSuccessRuntimeMs } = this.state;
+  private finalizeCompletion_ = (challengeId = this.props.params.challengeId, leavingChallenge = false) => {
+    if (this.finalizeCompletionTimer_ === undefined) return;
+    clearTimeout(this.finalizeCompletionTimer_);
+    this.finalizeCompletionTimer_ = undefined;
 
-    // No tentative success to finalize
+    const { tentativeSuccessRuntimeMs } = this.state;
     if (!tentativeSuccessRuntimeMs) return;
 
-    const latestChallenge = Async.latestValue(challenge);
-    const latestChallengeCompletion = Async.latestValue(challengeCompletion);
+    const state = store.getState();
+    const latestChallenge = Async.latestValue(state.limitedChallenges[challengeId]);
+    const latestChallengeCompletion = Async.latestValue(state.limitedChallengeCompletions[challengeId]);
 
     if (!latestChallenge || !latestChallengeCompletion) return;
 
@@ -525,10 +546,11 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     // Check if failure occurred at any point
     const isFailure = failure && failureCompletion?.exprStates[failure.rootId];
 
+    if (!isFailure) this.props.onRecordBestCompletion(challengeId, tentativeSuccessRuntimeMs);
+    if (leavingChallenge) return;
+
     if (!isFailure) {
-      // Success is valid - record the completion and save to backend
-      this.props.onRecordBestCompletion(tentativeSuccessRuntimeMs);
-      this.saveChallengeCompletion_();
+      void this.autosave_.flush().catch(() => undefined);
 
       this.setState(prev => ({
         tentativeSuccessRuntimeMs: undefined,
@@ -549,7 +571,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
   private onActiveLanguageChange_ = (language: ProgrammingLanguage) => {
     this.props.onChallengeCompletionSetCurrentLanguage(language);
-    this.scheduleSaveChallengeCompletion_();
+    this.autosave_.markDirty();
   };
 
   private get currentLanguage(): ProgrammingLanguage {
@@ -581,7 +603,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
 
   private onCodeChange_ = (code: string) => {
     this.props.onChallengeCompletionSetCode(this.currentLanguage, code);
-    this.scheduleSaveChallengeCompletion_();
+    this.autosave_.markDirty();
   };
 
   private onShowAll_ = () => {
@@ -779,11 +801,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     window.open("https://www.kipr.org/doc/index.html");
   };
 
-  onLogoutClick = () => {
-    void signOutOfApp().then(() => {
-      this.props.goToLogin();
-    });
-  };
+  onLogoutClick = createChallengeLogout(options => this.autosave_.flushAll(options), () => this.props.goToLogin());
 
   onDashboardClick = () => {
     window.location.href = '/';
@@ -842,7 +860,7 @@ class LimitedChallengeRoot extends React.Component<Props, State> {
     const language = this.currentLanguage;
 
     this.props.onChallengeCompletionSetCode(language, latestChallenge.code[language]);
-    this.scheduleSaveChallengeCompletion_();
+    this.autosave_.markDirty();
   };
 
   private onAiClick_ = () => {
@@ -1117,13 +1135,13 @@ const ConnectedLimitedChallengeRoot = connect((state: ReduxState, { params: { ch
   onChallengeCompletionSetCurrentLanguage: (language: ProgrammingLanguage) => {
     dispatch(LimitedChallengeCompletionsAction.setCurrentLanguage({ challengeId, language }));
   },
-  onChallengeCompletionSetRobotLinkOrigins: (robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => {
+  onChallengeCompletionSetRobotLinkOrigins: (challengeId: string, robotLinkOrigins: Dict<Dict<ReferenceFramewUnits>>) => {
     dispatch(LimitedChallengeCompletionsAction.setRobotLinkOrigins({ challengeId, robotLinkOrigins }));
   },
-  onChallengeCompletionSave: () => {
-    dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId }));
+  onChallengeCompletionSave: (challengeId: string, keepalive?: boolean) => {
+    dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId, keepalive }));
   },
-  onRecordBestCompletion: (runtimeMs: number) => {
+  onRecordBestCompletion: (challengeId: string, runtimeMs: number) => {
     dispatch(LimitedChallengeCompletionsAction.recordBestCompletion({ challengeId, runtimeMs }));
   },
   onDocumentationClick: () => dispatch(DocumentationAction.TOGGLE),

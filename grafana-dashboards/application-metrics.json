@@ -824,12 +824,12 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "expr": "sum(rate(simulator_rate_limit_hits_total{job=~\"simulator.*\", namespace=~\"$namespace\"}[5m])) by (endpoint)",
-          "legendFormat": "{{endpoint}}",
+          "expr": "sum(rate(simulator_rate_limit_hits_total{job=~\"simulator.*\", namespace=~\"$namespace\", limiter!=\"\"}[5m])) by (limiter)",
+          "legendFormat": "{{limiter}}",
           "refId": "A"
         }
       ],
-      "title": "Rate Limit Hits by Endpoint",
+      "title": "Rate Limit Hits by Limiter",
       "type": "timeseries"
     }
   ],

@@ -22,6 +22,9 @@ const createAiRouter = require('./ai');
 const createLimitedChallengeCompletionsRouter = require('./limitedChallengeCompletions');
 const createClassroomsRouter = require('./classrooms');
 const createGuidedTourRouter = require('./guidedTour');
+const createRateLimits = require('./rateLimits');
+const metrics = require('./metrics');
+const { logCompilation, logFeedback } = require('./logger');
 const legacyModelPaths = new Map(Object.entries(require('./legacyModelPaths.json')));
 let config;
 try {
@@ -32,6 +35,105 @@ try {
 }
 
 app.set('trust proxy', true);
+
+app.use(metrics.metricsMiddleware);
+
+// Public files, in mount order. Existing non-HTML files have their own quota
+// (see rateLimits.js); the same mounts are repeated after the routes for HTML
+// pages and directory redirects.
+const publicFiles = [
+  // Browsers request /favicon.ico on their own; without this it falls through
+  // to the app HTML.
+  {
+    mount: '/favicon.ico',
+    root: `${__dirname}/static/icons/favicon-32x32.png`,
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+  {
+    mount: '/static',
+    root: `${__dirname}/static`,
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+];
+if (config.server.dependencies.graphical_rt) {
+  console.log('Graphical Runtime is enabled.');
+  publicFiles.push({
+    mount: '/graphical/rt.js',
+    root: `${config.server.dependencies.graphical_rt}`,
+    options: { maxAge: config.caching.staticMaxAge },
+  });
+}
+publicFiles.push(
+  {
+    mount: '/graphical',
+    root: path.resolve(__dirname, 'node_modules', 'kipr-scratch'),
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+  {
+    mount: '/media',
+    root: path.resolve(__dirname, 'node_modules', 'kipr-scratch', 'media'),
+    options: { maxAge: config.caching.staticMaxAge },
+  },
+);
+// Expose cpython artifacts
+if (config.server.dependencies.cpython) {
+  console.log('CPython artifacts are enabled.');
+  publicFiles.push({
+    mount: '/cpython',
+    root: `${config.server.dependencies.cpython}`,
+    options: { maxAge: config.caching.staticMaxAge },
+  });
+}
+// Expose libkipr (Python) artifacts
+if (config.server.dependencies.libkipr_python) {
+  console.log('libkipr (Python) artifacts are enabled.');
+  publicFiles.push({
+    mount: '/libkipr/python',
+    root: `${config.server.dependencies.libkipr_python}`,
+    options: { maxAge: config.caching.staticMaxAge },
+  });
+}
+publicFiles.push(
+  {
+    mount: '/dist',
+    root: `${__dirname}/dist`,
+    options: { setHeaders: setCrossOriginIsolationHeaders },
+  },
+  {
+    mount: '/',
+    root: sourceDir,
+    options: {
+      maxAge: config.caching.staticMaxAge,
+      setHeaders: setCrossOriginIsolationHeaders,
+    },
+  },
+);
+
+const mailgun = new Mailgun(formData);
+const mailgunClient = mailgun.client({
+  username: 'api',
+  key: config.mailgun.apiKey,
+});
+
+const firebaseTokenManager = new FirebaseTokenManager(
+  config.firebase.serviceAccountKey,
+  config.firebase.apiKey,
+);
+
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header(
+    'Access-Control-Allow-Headers',
+    'Origin, X-Requested-With, Content-Type, Accept',
+  );
+  next();
+});
+
+app.use(morgan('combined'));
+
+// Serve public assets and reject over-limit requests before session and CSRF
+// handling so neither creates a session for cookieless requests.
+app.use(createRateLimits({ publicFiles, assetLimit: config.server.assetRateLimit }));
 
 // Session middleware for generating session IDs
 app.use(
@@ -63,60 +165,7 @@ app.use((req, res, next) => {
   csrf()(req, res, next);
 });
 
-// Metrics collection
-const metrics = require('./metrics');
-app.use(metrics.metricsMiddleware);
-
-// Logging
-const { logCompilation, logFeedback, logRateLimit } = require('./logger');
-
-// set up rate limiter: maximum of 100 requests per 15 minute
-var RateLimit = require('express-rate-limit');
-var limiter = RateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // max 100 requests per windowMs
-  handler: (req, res) => {
-    // Track rate limit hits
-    metrics.rateLimit.hits.inc({ endpoint: req.path });
-
-    // Log rate limit hit
-    logRateLimit({
-      endpoint: req.path,
-      ip: req.ip,
-      userId: req.user?.uid,
-    });
-
-    res.status(429).json({
-      error: 'Too many requests, please try again later.',
-    });
-  },
-});
-
-// apply rate limiter to all requests
-app.use(limiter);
-
-const mailgun = new Mailgun(formData);
-const mailgunClient = mailgun.client({
-  username: 'api',
-  key: config.mailgun.apiKey,
-});
-
-const firebaseTokenManager = new FirebaseTokenManager(
-  config.firebase.serviceAccountKey,
-  config.firebase.apiKey,
-);
-
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header(
-    'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept',
-  );
-  next();
-});
-
 app.use(bodyParser.json());
-app.use(morgan('combined'));
 
 app.use(
   '/api/parental-consent',
@@ -497,89 +546,6 @@ app.use('/static/object_binaries', (req, res, next) => {
   res.redirect(301, `${req.baseUrl}/${target}`);
 });
 
-app.use(
-  '/static',
-  express.static(`${__dirname}/static`, {
-    maxAge: config.caching.staticMaxAge,
-  }),
-);
-
-if (config.server.dependencies.graphical_rt) {
-  console.log('Graphical Runtime is enabled.');
-  app.use(
-    '/graphical/rt.js',
-    express.static(`${config.server.dependencies.graphical_rt}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-if (config.server.dependencies.graphical_rt) {
-  console.log('Graphical Runtime is enabled.');
-  app.use(
-    '/graphical/rt.js',
-    express.static(`${config.server.dependencies.graphical_rt}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-app.use(
-  '/graphical',
-  express.static(path.resolve(__dirname, 'node_modules', 'kipr-scratch'), {
-    maxAge: config.caching.staticMaxAge,
-  }),
-);
-
-if (config.server.dependencies.graphical_rt) {
-  console.log('Graphical Runtime is enabled.');
-  app.use(
-    '/graphical/rt.js',
-    express.static(`${config.server.dependencies.graphical_rt}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-app.use(
-  '/graphical',
-  express.static(path.resolve(__dirname, 'node_modules', 'kipr-scratch'), {
-    maxAge: config.caching.staticMaxAge,
-  }),
-);
-
-app.use(
-  '/media',
-  express.static(
-    path.resolve(__dirname, 'node_modules', 'kipr-scratch', 'media'),
-    {
-      maxAge: config.caching.staticMaxAge,
-    },
-  ),
-);
-
-// Expose cpython artifacts
-if (config.server.dependencies.cpython) {
-  console.log('CPython artifacts are enabled.');
-  app.use(
-    '/cpython',
-    express.static(`${config.server.dependencies.cpython}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
-// Expose libkipr (Python) artifacts
-if (config.server.dependencies.libkipr_python) {
-  console.log('libkipr (Python) artifacts are enabled.');
-  app.use(
-    '/libkipr/python',
-    express.static(`${config.server.dependencies.libkipr_python}`, {
-      maxAge: config.caching.staticMaxAge,
-    }),
-  );
-}
-
 // Expose metrics endpoint
 app.get('/metrics', async (req, res) => {
   try {
@@ -591,19 +557,11 @@ app.get('/metrics', async (req, res) => {
   }
 });
 
-app.use(
-  '/dist',
-  express.static(`${__dirname}/dist`, {
-    setHeaders: setCrossOriginIsolationHeaders,
-  }),
-);
-
-app.use(
-  express.static(sourceDir, {
-    maxAge: config.caching.staticMaxAge,
-    setHeaders: setCrossOriginIsolationHeaders,
-  }),
-);
+// Public files not served by the early asset pass: HTML pages (including
+// dist/index.html for /) and directory redirects.
+for (const { mount, root, options } of publicFiles) {
+  app.use(mount, express.static(root, options));
+}
 
 app.get('/login', (req, res) => {
   res.sendFile(`${__dirname}/${sourceDir}/login.html`);

@@ -13,6 +13,7 @@ import DbError from '../../db/Error';
 import { auth } from '../../firebase/firebase';
 
 import { errorToAsyncError, mutate } from './util';
+import CompletionSaves from './completionSaves';
 import construct from '../../util/redux/construct';
 import Dict from '../../util/objectOps/Dict';
 import { ReferenceFramewUnits } from '../../util/math/unitMath';
@@ -62,6 +63,8 @@ export namespace LimitedChallengeCompletionsAction {
   export interface SaveLimitedChallengeCompletion {
     type: 'limited-challenge-completions/save-challenge-completion';
     challengeId: string;
+    /** Sent when the page is hiding or closing so the browser finishes the request. */
+    keepalive?: boolean;
   }
 
   export const saveLimitedChallengeCompletion = construct<SaveLimitedChallengeCompletion>('limited-challenge-completions/save-challenge-completion');
@@ -229,44 +232,61 @@ const create = async (challengeId: string, next: Async.Creating<LimitedChallenge
   }
 };
 
-const save = async (challengeId: string, current: Async.Saveable<LimitedChallengeCompletionBrief, LimitedChallengeCompletion>) => {
-  try {
-    // Include displayName from current user for leaderboard
-    const displayName = auth.currentUser?.displayName || auth.currentUser?.email || 'Anonymous';
-    const valueWithDisplayName = { ...current.value, displayName };
-    await db.set(Selector.limitedChallengeCompletion(challengeId), valueWithDisplayName);
+const limitedChallengeCompletionSaves = new CompletionSaves<LimitedChallengeCompletion>();
 
-    const latest = Async.latestValue(store.getState().limitedChallengeCompletions[challengeId]);
+/** The current in-flight save for `challengeId`, if any. */
+export function limitedChallengeCompletionSaveInflight(challengeId: string): Promise<void> | undefined {
+  return limitedChallengeCompletionSaves.inflight(challengeId);
+}
 
-    let next: AsyncLimitedChallengeCompletion;
-    if (latest === current.value) {
-      next = Async.loaded({
-        brief: current.brief,
-        value: current.value
-      });
-    } else {
-      next = Async.saveable({
-        brief: current.brief,
-        original: current.value,
-        value: latest,
-      });
-    }
-    store.dispatch(LimitedChallengeCompletionsAction.setLimitedChallengeCompletionInternal({
-      challengeCompletion: next,
-      challengeId,
-    }));
-  } catch (error) {
-    store.dispatch(LimitedChallengeCompletionsAction.setLimitedChallengeCompletionInternal({
-      challengeCompletion: Async.saveFailed({
-        brief: current.brief,
-        original: current.original,
-        value: current.value,
-        error: errorToAsyncError(error),
-      }),
-      challengeId,
-    }));
-  }
+const getSaveEntry = (challengeId: string, original: LimitedChallengeCompletion) => {
+  const entry = store.getState().limitedChallengeCompletions[challengeId];
+  // Edits during a save can make the entry Saveable again, but keep its original baseline.
+  if (
+    (entry?.type === Async.Type.Saving || entry?.type === Async.Type.Saveable) &&
+    entry.original === original
+  ) return entry;
 };
+
+const finishSave = async (
+  challengeId: string,
+  current: Async.Saving<LimitedChallengeCompletionBrief, LimitedChallengeCompletion>,
+  pending: Promise<void>,
+  isCurrent: () => boolean,
+) => {
+  try {
+    await pending;
+  } catch (error) {
+    if (!isCurrent()) throw error;
+    const latest = getSaveEntry(challengeId, current.original);
+    if (latest) {
+      store.dispatch(LimitedChallengeCompletionsAction.setLimitedChallengeCompletionInternal({
+        challengeCompletion: Async.saveFailed({
+          brief: current.brief,
+          original: current.original,
+          value: latest.value,
+          error: errorToAsyncError(error),
+        }),
+        challengeId,
+      }));
+    }
+    throw error;
+  }
+
+  if (!isCurrent()) return;
+  const latest = getSaveEntry(challengeId, current.original);
+  if (!latest) return;
+
+  const brief = LimitedChallengeCompletionBrief.fromCompletion(current.value);
+  const next = latest.value === current.value
+    ? Async.loaded({ brief, value: current.value })
+    : Async.saveable({ brief, original: current.value, value: latest.value });
+  store.dispatch(LimitedChallengeCompletionsAction.setLimitedChallengeCompletionInternal({
+    challengeCompletion: next,
+    challengeId,
+  }));
+};
+
 
 const load = async (challengeId: string, current: AsyncLimitedChallengeCompletion | undefined) => {
   const brief = Async.brief(current);
@@ -324,10 +344,18 @@ const remove = async (challengeId: string, next: Async.Deleting<LimitedChallenge
 export const reduceLimitedChallengeCompletions = (state: LimitedChallengeCompletions = DEFAULT_LIMITED_CHALLENGE_COMPLETIONS, action: LimitedChallengeCompletionsAction): LimitedChallengeCompletions => {
   switch (action.type) {
     case 'limited-challenge-completions/load-challenge-completion': {
-      void load(action.challengeId, state[action.challengeId]);
+      const current = state[action.challengeId];
+      // Keep unsaved local edits even when no write is in flight (e.g. before a retry).
+      if (
+        limitedChallengeCompletionSaves.inflight(action.challengeId) !== undefined ||
+        current?.type === Async.Type.Saveable ||
+        current?.type === Async.Type.SaveFailed ||
+        current?.type === Async.Type.Loading
+      ) return state;
+      void load(action.challengeId, current);
       return {
         ...state,
-        [action.challengeId]: Async.loading({ brief: Async.brief(state[action.challengeId]) }),
+        [action.challengeId]: Async.loading({ brief: Async.brief(current) }),
       };
     }
     case 'limited-challenge-completions/create-challenge-completion': {
@@ -340,15 +368,34 @@ export const reduceLimitedChallengeCompletions = (state: LimitedChallengeComplet
     }
     case 'limited-challenge-completions/save-challenge-completion': {
       const current = state[action.challengeId];
-      if (current.type !== Async.Type.Saveable) return state;
-      void save(action.challengeId, current);
+      const keepalive = action.keepalive === true;
+      if (!current) return state;
+      if (
+        current.type !== Async.Type.Saveable &&
+        current.type !== Async.Type.SaveFailed &&
+        !(keepalive && current.type === Async.Type.Saving)
+      ) return state;
+      const saving = Async.saving({
+        brief: current.brief,
+        original: current.original,
+        value: current.value,
+      });
+      if (!limitedChallengeCompletionSaves.start(
+        action.challengeId, saving.value, keepalive,
+        (mode, signal) => {
+          if (mode === 'reconcile' && !getSaveEntry(action.challengeId, saving.original)) return;
+          const selector = Selector.limitedChallengeCompletion(action.challengeId);
+          // Include the leaderboard display name in the body that counts against the budget.
+          const displayName = auth.currentUser?.displayName || auth.currentUser?.email || 'Anonymous';
+          const value = { ...saving.value, displayName };
+          if (mode === 'replacement') return db.trySetKeepalive(selector, value, signal);
+          return db.set(selector, value, false, { keepalive, signal });
+        },
+        (pending, isCurrent) => finishSave(action.challengeId, saving, pending, isCurrent),
+      )) return state;
       return {
         ...state,
-        [action.challengeId]: Async.saving({
-          brief: current.brief,
-          original: current.original,
-          value: current.value,
-        }),
+        [action.challengeId]: saving,
       };
     }
     case 'limited-challenge-completions/remove-challenge-completion': {

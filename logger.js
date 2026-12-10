@@ -184,6 +184,7 @@ const logFeedback = (data) => {
 const logRateLimit = (data) => {
   logger.warn('Rate limit hit', {
     type: 'rate_limit',
+    limiter: data.limiter,
     endpoint: data.endpoint,
     ip_address: data.ip ? hashString(data.ip) : null,
     user_id: HASH_USER_IDS && data.userId ? hashString(data.userId) : data.userId

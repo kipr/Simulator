@@ -43,7 +43,7 @@ This directory contains pre-built Grafana dashboards for monitoring the KIPR Sim
 
 **User Engagement:**
 - Feedback Submissions by Sentiment
-- Rate Limit Hits by Endpoint
+- Rate Limit Hits by Limiter (`page` or `backend`)
 
 **Use Cases:**
 - Track feature usage
