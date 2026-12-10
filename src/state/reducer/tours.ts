@@ -61,6 +61,10 @@ function browserStorage(): Storage | undefined {
   return localStorage;
 }
 
+function isFinishedTour(tour?: Partial<TourDoc>): boolean {
+  return !!(tour?.completed || tour?.dismissed);
+}
+
 function readFinishedTour(uid: string, tourId: string): TourDoc | undefined {
   try {
     const storage = browserStorage();
@@ -71,8 +75,7 @@ function readFinishedTour(uid: string, tourId: string): TourDoc | undefined {
     const parsed = JSON.parse(raw) as Partial<TourDoc>;
     if (parsed.version !== undefined && parsed.version !== version) return undefined;
     const tour = TourDoc.withDefaults(parsed);
-    if (!(tour.completed || tour.dismissed)) return undefined;
-    return tour;
+    return isFinishedTour(tour) ? tour : undefined;
   } catch {
     return undefined;
   }
@@ -84,7 +87,7 @@ function writeFinishedTour(uid: string, tourId: string, tour: Partial<TourDoc>):
     if (!storage) return;
     const version = clientTourVersion();
     const key = finishedTourStorageKey(uid, tourId, version);
-    if (!(tour.completed || tour.dismissed)) {
+    if (!isFinishedTour(tour)) {
       storage.removeItem(key);
       return;
     }
@@ -94,13 +97,6 @@ function writeFinishedTour(uid: string, tourId: string, tour: Partial<TourDoc>):
   }
 }
 
-function clearFinishedTour(uid: string, tourId: string): void {
-  try {
-    browserStorage()?.removeItem(finishedTourStorageKey(uid, tourId, clientTourVersion()));
-  } catch {
-    // Retaking the tour succeeded even if the cached entry could not be removed.
-  }
-}
 
 export async function fetchTourIfNeeded(
   uid: string,
@@ -108,53 +104,36 @@ export async function fetchTourIfNeeded(
   dispatch: Dispatch<ToursAction>,
   state: ReduxState
 ): Promise<TourDoc> {
-
-  console.log('fetchTourIfNeeded state:', state);
-  console.log('tours:', state?.tours);
-  console.log('loaded:', state?.tours?.loaded);
-  console.log('loading:', state?.tours?.loading);
-
-  if (state.tours.loaded[tourId] || state.tours.loading[tourId]) {
-    return state.tours.byId[tourId] ?? TourDoc.DEFAULT;
-  }
-
-  // Finished tours are optional. Remembering them skips a read on later pages.
-  // An unfinished tour is still fetched so it can resume at the right step.
-  const remembered = readFinishedTour(uid, tourId);
-  if (remembered) {
-    dispatch(ToursAction.tourLoaded({ tourId, tour: remembered }));
-    return remembered;
+  const current = state.tours.byId[tourId];
+  // Recheck finished tours on the next visit: another device may have reset them.
+  if (state.tours.loading[tourId] || (state.tours.loaded[tourId] && !isFinishedTour(current))) {
+    return current ?? TourDoc.DEFAULT;
   }
 
   dispatch(ToursAction.tourLoading({ tourId }));
 
+  let tour: TourDoc;
   try {
     const raw = await db.get<TourDoc>(Selector.userTour(tourId));
-    const tour = TourDoc.withDefaults(raw);
-
-    dispatch(ToursAction.tourLoaded({ tourId, tour }));
-    if (tour.completed || tour.dismissed) writeFinishedTour(uid, tourId, tour);
-
-    return tour;
+    tour = TourDoc.withDefaults(raw);
   } catch (error) {
     if (DbError.is(error) && error.code === DbError.CODE_NOT_FOUND) {
-      console.log(`Tour with id ${tourId} not found for user ${uid}, loading default tour.`);
+      tour = TourDoc.DEFAULT;
+    } else {
+      const remembered = readFinishedTour(uid, tourId);
+      if (remembered) {
+        dispatch(ToursAction.tourLoaded({ tourId, tour: remembered }));
+        return remembered;
+      }
 
-      dispatch(ToursAction.tourLoaded({
-        tourId,
-        tour: TourDoc.DEFAULT,
-      }));
-
-      return TourDoc.DEFAULT;
+      dispatch(ToursAction.tourError({ tourId, error: String(error) }));
+      throw error;
     }
-
-    dispatch(ToursAction.tourError({
-      tourId,
-      error: String(error),
-    }));
-
-    throw error;
   }
+
+  dispatch(ToursAction.tourLoaded({ tourId, tour }));
+  writeFinishedTour(uid, tourId, tour);
+  return tour;
 }
 
 export async function completeTour(storedTour: TourDoc, uid: string, tourId: string, dispatch: Dispatch<ToursAction>, patch?: Partial<TourDoc>): Promise<void> {
@@ -165,10 +144,10 @@ export async function completeTour(storedTour: TourDoc, uid: string, tourId: str
 }
 
 export async function retakeTour(storedTour: TourDoc, uid: string, tourId: string, dispatch: Dispatch<ToursAction>): Promise<void> {
-  const patchData: Partial<TourDoc> = { ...storedTour, completed: false, step: 0, updatedAt: new Date().toISOString() };
+  const patchData: Partial<TourDoc> = { ...storedTour, completed: false, dismissed: false, step: 0, updatedAt: new Date().toISOString() };
   await db.set(Selector.userTour(tourId), patchData, true);
   dispatch(ToursAction.tourPatch({ tourId, patch: patchData }));
-  clearFinishedTour(uid, tourId);
+  writeFinishedTour(uid, tourId, patchData);
 }
 
 
