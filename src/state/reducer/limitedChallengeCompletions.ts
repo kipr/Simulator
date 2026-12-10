@@ -345,8 +345,13 @@ export const reduceLimitedChallengeCompletions = (state: LimitedChallengeComplet
   switch (action.type) {
     case 'limited-challenge-completions/load-challenge-completion': {
       const current = state[action.challengeId];
-      // A list mounting after navigation must not replace an unconfirmed local save.
-      if (limitedChallengeCompletionSaves.inflight(action.challengeId) !== undefined || current?.type === Async.Type.Loading) return state;
+      // Keep unsaved local edits even when no write is in flight (e.g. before a retry).
+      if (
+        limitedChallengeCompletionSaves.inflight(action.challengeId) !== undefined ||
+        current?.type === Async.Type.Saveable ||
+        current?.type === Async.Type.SaveFailed ||
+        current?.type === Async.Type.Loading
+      ) return state;
       void load(action.challengeId, current);
       return {
         ...state,

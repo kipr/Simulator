@@ -416,6 +416,37 @@ describe('limited challenge completion save', () => {
     expect(testStore.getState().limitedChallengeCompletions[challengeId].value).toBe(saved.value);
   });
 
+  it('preserves local edits when the challenge list requests a reload before a failed save is retried', async () => {
+    const challengeId = 'save-retry-back-navigation-limited';
+    seedLimited(challengeId, 'old code');
+    const current = () => testStore.getState().limitedChallengeCompletions[challengeId];
+    getMock.mockResolvedValue(current().value);
+
+    testStore.dispatch(LimitedChallengeCompletionsAction.setCode({ challengeId, language: 'c', code: 'new code' }));
+    const save = LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId });
+    testStore.dispatch(save);
+    const inflight = limitedChallengeCompletionSaveInflight(challengeId);
+    const error = new Error('save failed');
+    gates[0].reject(error);
+    await expect(inflight).rejects.toBe(error);
+
+    expect(limitedChallengeCompletionSaveInflight(challengeId)).toBeUndefined();
+    const failed = current();
+    expect(failed).toMatchObject({ type: Async.Type.SaveFailed, value: { code: { c: 'new code' } } });
+
+    testStore.dispatch(LimitedChallengeCompletionsAction.loadLimitedChallengeCompletion({ challengeId }));
+    await Promise.resolve();
+    expect(getMock).not.toHaveBeenCalled();
+    expect(current()).toBe(failed);
+
+    testStore.dispatch(save);
+    expect(setMock).toHaveBeenCalledTimes(2);
+    expect(setMock.mock.calls[1][1].code.c).toBe('new code');
+    gates[1].resolve();
+    await limitedChallengeCompletionSaveInflight(challengeId);
+    expect(current()).toMatchObject({ type: Async.Type.Loaded, value: { code: { c: 'new code' } } });
+  });
+
   it.each(['success', 'failure'])('does not overwrite a replacement entry on save %s', async outcome => {
     const challengeId = `save-replaced-entry-limited-${outcome}`;
     seedLimited(challengeId, 'local code');
@@ -519,7 +550,7 @@ describe('limited challenge completion save', () => {
     });
   });
 
-  it('saves an edit made during an in-flight save afterwards', async () => {
+  it('saves an edit made during a save even if the challenge list requests a reload', async () => {
     const challengeId = 'save-trailing-limited';
     seedLimited(challengeId, 'before');
 
@@ -541,6 +572,12 @@ describe('limited challenge completion save', () => {
     const pending = testStore.getState().limitedChallengeCompletions[challengeId];
     expect(pending.type).toBe(Async.Type.Saveable);
     expect((Async.latestValue(pending as never) as LimitedChallengeCompletion).code.c).toBe('after');
+
+    getMock.mockResolvedValue(setMock.mock.calls[0][1]);
+    testStore.dispatch(LimitedChallengeCompletionsAction.loadLimitedChallengeCompletion({ challengeId }));
+    await Promise.resolve();
+    expect(getMock).not.toHaveBeenCalled();
+    expect(testStore.getState().limitedChallengeCompletions[challengeId]).toBe(pending);
 
     testStore.dispatch(LimitedChallengeCompletionsAction.saveLimitedChallengeCompletion({ challengeId }));
     expect(setMock).toHaveBeenCalledTimes(2);
