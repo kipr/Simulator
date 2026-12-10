@@ -21,8 +21,7 @@ const BACKEND_PATH = /^\/(?:api|compile|feedback)(?:\/|$)/i;
 
 const isBackendRequest = (req) => BACKEND_PATH.test(req.path);
 
-// Match express.static's direct file lookup: decode before normalizing, and
-// retain trailing slashes so a request for a file with a slash still misses.
+// Match express.static's direct file lookup: decode before normalizing.
 const getAssetPath = (pathname, root, dotfiles) => {
   let decoded;
   try {
@@ -33,6 +32,9 @@ const getAssetPath = (pathname, root, dotfiles) => {
   if (decoded.includes('\0')) return;
 
   const relative = decoded ? path.normalize(`.${path.sep}${decoded}`) : '';
+  // Paths ending in a separator are not direct file requests. Don't rely on
+  // stat() to reject them before charging the asset bucket.
+  if (relative.endsWith(path.sep)) return;
   if (/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(relative)) return;
   if (
     dotfiles !== 'allow' &&
