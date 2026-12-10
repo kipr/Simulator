@@ -308,6 +308,7 @@ describe('AutosaveController', () => {
     autosave.markDirty();
     await jest.advanceTimersByTimeAsync(3000);
     const originalFlush = autosave.flush();
+    events.hide();
     expect(save.mock.calls).toEqual([[{ keepalive: false }]]);
 
     events.pageHide();
@@ -320,6 +321,31 @@ describe('AutosaveController', () => {
     await jest.advanceTimersByTimeAsync(60_000);
     expect(save).toHaveBeenCalledTimes(2);
     expect(jest.getTimerCount()).toBe(0);
+    autosave.dispose();
+  });
+
+  it('saves newer edits immediately on visibilitychange while a normal save is pending', async () => {
+    const events = installPageEvents();
+    let dirty = true;
+    let confirmNormal!: () => void;
+    const save = jest.fn()
+      .mockImplementationOnce(() => {
+        dirty = false;
+        return new Promise<void>(resolve => { confirmNormal = resolve; });
+      })
+      .mockImplementationOnce(() => {
+        dirty = false;
+        return Promise.resolve();
+      });
+    const autosave = new AutosaveController({ save, isDirty: () => dirty });
+    const done = autosave.flush();
+
+    dirty = true;
+    events.hide();
+    expect(save.mock.calls).toEqual([[{ keepalive: false }], [{ keepalive: true }]]);
+
+    await done;
+    confirmNormal();
     autosave.dispose();
   });
 
@@ -624,7 +650,7 @@ describe('ChallengeAutosave', () => {
   });
 
   it.each(['succeeds', 'fails'])('retries an outgoing keepalive failure after the superseded save %s', async outcome => {
-    const { hide } = installPageEvents();
+    const { pageHide } = installPageEvents();
     const saves = new CompletionSaves<string>();
     let dirty = true;
     let settleFirst!: () => void;
@@ -649,7 +675,7 @@ describe('ChallengeAutosave', () => {
     const autosave = new ChallengeAutosave('A', { isDirty: id => id === 'A' && dirty, snapshot: jest.fn(), save });
 
     autosave.switchChallenge('B');
-    hide();
+    pageHide();
     expect(save.mock.calls).toEqual([['A', false], ['A', true]]);
 
     settleFirst();

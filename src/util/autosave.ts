@@ -25,8 +25,8 @@ export interface AutosaveControllerOptions {
   /** Persist the current value. Reject when the server does not confirm. */
   save: (options: AutosaveSaveOptions) => Promise<void>;
   /**
-   * When provided, this gates new saves; keepalive can also resend an unconfirmed save.
-   * After a successful save it must return false unless a newer edit landed.
+   * When provided, this reports edits not covered by a confirmed or in-flight save.
+   * A keepalive flush can also resend an unconfirmed save.
    * When omitted, dirtiness is tracked from `markDirty()` calls.
    */
   isDirty?: () => boolean;
@@ -35,6 +35,8 @@ export interface AutosaveControllerOptions {
   retryDelaysMs?: number[];
   onDispose?: () => void;
 }
+
+type SaveMode = 'normal' | 'keepalive' | 'keepalive-if-newer';
 
 interface SaveRun {
   keepalive: boolean;
@@ -64,7 +66,7 @@ export class AutosaveController {
 
   private readonly onVisibility_ = (): void => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-      void this.flush({ keepalive: true }).catch(() => undefined);
+      void this.requestSave_('keepalive-if-newer', true).catch(() => undefined);
     }
   };
 
@@ -102,8 +104,7 @@ export class AutosaveController {
    * A keepalive flush can supersede an unconfirmed save without waiting for it.
    */
   flush(options?: AutosaveFlushOptions): Promise<void> {
-    if (this.disposed_) return Promise.resolve();
-    return this.requestSave_(options?.keepalive ?? false, true);
+    return this.requestSave_(options?.keepalive ? 'keepalive' : 'normal', true);
   }
 
   /** Flush now, retaining retries and keepalive until there is nothing left to save. */
@@ -143,12 +144,12 @@ export class AutosaveController {
     if (this.idleTimer_ !== undefined) clearTimeout(this.idleTimer_);
     this.idleTimer_ = setTimeout(() => {
       this.idleTimer_ = undefined;
-      void this.requestSave_(false).catch(() => undefined);
+      void this.requestSave_('normal').catch(() => undefined);
     }, this.idleMs_);
     if (this.maxTimer_ === undefined) {
       this.maxTimer_ = setTimeout(() => {
         this.maxTimer_ = undefined;
-        void this.requestSave_(false).catch(() => undefined);
+        void this.requestSave_('normal').catch(() => undefined);
       }, this.maxWaitMs_);
     }
   }
@@ -179,15 +180,17 @@ export class AutosaveController {
     this.clearRetry_();
     this.retryTimer_ = setTimeout(() => {
       this.retryTimer_ = undefined;
-      void this.requestSave_(false).catch(() => undefined);
+      void this.requestSave_('normal').catch(() => undefined);
     }, delay);
   }
 
-  private requestSave_(keepalive: boolean, allowTrailing = false): Promise<void> {
+  private requestSave_(mode: SaveMode, allowTrailing = false): Promise<void> {
+    if (this.disposed_) return Promise.resolve();
+    const keepalive = mode !== 'normal';
     const previous = this.inFlight_;
     if (previous) {
-      // An unconfirmed normal request may be canceled on unload, even without newer edits.
-      const shouldReplace = keepalive && (!previous.keepalive ||
+      // Unload can cancel a normal request; a hidden tab needn't resend it unchanged.
+      const shouldReplace = keepalive && ((mode === 'keepalive' && !previous.keepalive) ||
         (this.isDirtyFn_ ? this.isDirtyFn_() : this.generation_ !== previous.generation));
       if (!shouldReplace) {
         if (allowTrailing) previous.allowTrailing = true;
