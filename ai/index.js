@@ -99,7 +99,7 @@ function createAiRouter(firebaseTokenManager, config) {
       language,
       console: consoleText,
       robot,
-      model = 'claude-sonnet-4-6',
+      model = 'claude-sonnet-5-5',
       locale,
     } = req.body;
     const userId = req.user?.uid;
@@ -151,13 +151,14 @@ function createAiRouter(firebaseTokenManager, config) {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': config.claude.apiKey,
-          'anthropic-version': '2023-06-01',
+          'anthropic-version': '2026-10-21',
         },
         body: JSON.stringify({
           model,
           system,
           messages,
-          max_tokens: 1024,
+          output_config: { 'effort': 'low' },
+          max_tokens: 2048,
         }),
       });
 
@@ -191,6 +192,9 @@ function createAiRouter(firebaseTokenManager, config) {
         throw { status: response.status, data };
       }
 
+      const usage = data.usage;
+      const tokens = usage ? usage.input_tokens + usage.output_tokens : null;
+
       // Log successful request
       logAiRequest({
         userId,
@@ -199,10 +203,13 @@ function createAiRouter(firebaseTokenManager, config) {
         language,
         question: lastUserMessage,
         code,
-        response: data.content?.[0]?.text,
+        response: data.content.filter((c) => c?.type === 'text')
+          .map(c => c.text)
+          .join(''),
         duration: durationMs,
         status: 'success',
-        tokens: data.usage?.total_tokens,
+        tokens,
+        outputTokens: usage?.output_tokens,
         challengeMentioned,
       });
 
@@ -214,8 +221,8 @@ function createAiRouter(firebaseTokenManager, config) {
       });
       metrics.ai.duration.observe({ model, status: 'success' }, duration);
 
-      if (data.usage?.total_tokens) {
-        metrics.ai.tokens.observe({ model }, data.usage.total_tokens);
+      if (tokens) {
+        metrics.ai.tokens.observe({ model }, tokens);
       }
 
       if (challengeMentioned) {
