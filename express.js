@@ -70,26 +70,28 @@ app.use(metrics.metricsMiddleware);
 // Logging
 const { logCompilation, logFeedback, logRateLimit } = require('./logger');
 
+function rateLimitLogger(req, res) {
+  // Track rate limit hits
+  metrics.rateLimit.hits.inc({ endpoint: req.path });
+
+  // Log rate limit hit
+  logRateLimit({
+    endpoint: req.path,
+    ip: req.ip,
+    userId: req.user?.uid,
+  });
+
+  res.status(429).json({
+    error: 'Too many requests, please try again later.',
+  });
+}
+
 // set up rate limiter: maximum of 100 requests per 15 minute
 var RateLimit = require('express-rate-limit');
 var limiter = RateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // max 100 requests per windowMs
-  handler: (req, res) => {
-    // Track rate limit hits
-    metrics.rateLimit.hits.inc({ endpoint: req.path });
-
-    // Log rate limit hit
-    logRateLimit({
-      endpoint: req.path,
-      ip: req.ip,
-      userId: req.user?.uid,
-    });
-
-    res.status(429).json({
-      error: 'Too many requests, please try again later.',
-    });
-  },
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  max: 2000, // max 2000 requests per windowMs
+  handler: rateLimitLogger,
 });
 
 // apply rate limiter to all requests
@@ -142,7 +144,14 @@ if (
   config.server.dependencies.libkipr_c &&
   config.server.dependencies.emsdk_env
 ) {
-  app.post('/compile', (req, res) => {
+  // Rate limit is quite high to accomodate a full classroom on the same IP
+  const compileLimiter = RateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    limit: 120,
+    handler: rateLimitLogger,
+  });
+
+  app.post('/compile', compileLimiter, (req, res) => {
     const startTime = Date.now();
     const language = req.body.language;
     const userId = req.user?.uid;
@@ -160,11 +169,11 @@ if (
         // Required because Asyncify keeps emscripten runtime alive, which would prevent cleanup code from running
         augmentation = `
           #include <emscripten.h>
-      
+
           EM_JS(void, on_stop, (), {
             if (Module.context.onStop) Module.context.onStop();
           })
-        
+
           void simMainWrapper()
           {
             main();
@@ -182,7 +191,7 @@ if (
         EM_JS(void, on_stop, (), {
           if (Module.context.onStop) Module.context.onStop();
         })
-    
+
         extern "C" void simMainWrapper()
         {
           main();
