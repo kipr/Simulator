@@ -162,6 +162,12 @@ The server can be configured using environment variables. Some variables are req
 | `MAILGUN_API_KEY` | API key for Mailgun service | | no |
 | `MAILGUN_DOMAIN` | Domain used for Mailgun emails | | no |
 
+### AI rate limits and proxy trust
+
+In addition to the app-wide limit, `/api/ai` allows 120 requests per minute per IP before Firebase authentication and 20 requests per minute per verified Firebase UID afterward. Both AI limits are per server process.
+
+IP-based limits depend on Express receiving the real client IP. Before relying on them in production, verify that only the trusted ingress can reach Express and that it strips or overwrites untrusted forwarded headers. The Helm configuration lives in the separate `kipr/kipr-yamls` repository. Use the verified ingress topology to scope Express's `trust proxy` setting rather than assuming a fixed hop count.
+
 ## Using a local `database` service
 
 Clone the [KIPR database](https://github.com/kipr/database) service and follow the instructions. Start the simulator server with:

@@ -1,5 +1,5 @@
 msgid ""
-msgstr ""
+msgstr "Content-Type: text/plain\n"
 
 msgid "Robot"
 msgstr "ロボット"
@@ -1562,7 +1562,9 @@ msgid ""
 "Basalt is an aphanitic (fine-grained) extrusive igneous rock formed from "
 "the rapid cooling of low-viscosity lava rich in magnesium and iron (mafic "
 "lava) exposed at or very near the surface of a rocky planet or moon."
-msgstr "玄武岩は、岩石質の惑星や月の表面またはそのごく近傍に露出した、マグネシウムや鉄を多く含む粘性の低い溶岩（苦鉄質溶岩）が急速に冷えてできた、アファナイト質（細粒）の貫入火成岩である。"
+msgstr ""
+"玄武岩は、岩石質の惑星や月の表面またはそのごく近傍に露出した、マグネシウムや鉄を多く含む粘性の低い溶岩（苦鉄質溶岩）が急速に冷えてできた、アファナイト質"
+"（細粒）の貫入火成岩である。"
 
 msgid ""
 "Anorthosite is a phaneritic, intrusive igneous rock characterized by its "
@@ -1690,7 +1692,9 @@ msgid ""
 "GCER 2025 special event. Your robot is randomly placed on one of the red "
 "circles. Find the black starting line and stop. Bonus points for returning "
 "to the original starting circle."
-msgstr "GCER2025特別イベント。あなたのロボットは赤い丸の1つにランダムに配置されます。黒いスタートラインを見つけて停止する。元のスタートサークルに戻るとボーナスポイント。"
+msgstr ""
+"GCER2025特別イベント。あなたのロボットは赤い丸の1"
+"つにランダムに配置されます。黒いスタートラインを見つけて停止する。元のスタートサークルに戻るとボーナスポイント。"
 
 msgid "GCER 2025: Sense the Can"
 msgstr "GCER 2025センス・ザ・キャン"
@@ -3185,7 +3189,9 @@ msgstr "JBCサンドボックス"
 msgid ""
 "Junior Botball Challenge Sandbox. Starting Mat is A but B can also be shown "
 "instead. All cans 1-12 are available by default."
-msgstr "ジュニア・ボットボール・チャレンジ・サンドボックス。スタートマットはAですが、代わりにBを表示することもできます。デフォルトで1～12のすべての缶が使用可能。"
+msgstr ""
+"ジュニア・ボットボール・チャレンジ・サンドボックス。スタートマットはAですが、代わりにBを表示することもできます。デフォルトで1～12"
+"のすべての缶が使用可能。"
 
 msgid "2026 Botball Fall Game Table"
 msgstr "2026 ボットボール秋季試合表"
@@ -3272,7 +3278,10 @@ msgid ""
 "2026 Botball game table sandbox. One robot and one side of the table are "
 "available. Barrels (2in PVC) drop every 7 seconds, starting 10 seconds "
 "after the scene is loaded."
-msgstr "2026 Botballゲームテーブル砂場。ロボット1体とテーブル1面が使用可能。バレル（2インチPVC）は、シーンがロードされてから10秒後から、7秒ごとに落下する。"
+msgstr ""
+"2026 "
+"Botballゲームテーブル砂場。ロボット1体とテーブル1面が使用可能。バレル（2インチPVC）は、シーンがロードされてから10秒後から、7"
+"秒ごとに落下する。"
 
 msgid "Speed Run: Ring Around the Can"
 msgstr "スピード・ラン缶の周りを一周"
@@ -3717,7 +3726,9 @@ msgstr "このボタンをクリックすると、シミュレーターのイン
 msgid ""
 "These are the different layout options. You can select one to change the "
 "layout of the simulator interface, but for now, click the \"Next\" button."
-msgstr "これらは異なるレイアウトオプションです。シミュレータのインターフェイスのレイアウトを変更するために選択することができますが、とりあえずは、\\\"heavior \\\"ボタンをクリックしてください。"
+msgstr ""
+"これらは異なるレイアウトオプションです。シミュレータのインターフェイスのレイアウトを変更するために選択することができますが、とりあえずは、\\\""
+"heavior \\\"ボタンをクリックしてください。"
 
 msgid ""
 "Click this button to see options to change the scene in the simulator. Try "
@@ -3803,12 +3814,16 @@ msgid ""
 "The robot starts at the origin point in the simulator, which is why the "
 "position readings are all 0. You can change the robot's starting location "
 "by entering different values for x, y, z position and y rotation."
-msgstr "ロボットはシミュレータの原点からスタートします。そのため、位置の読み取り値はすべて0です。x、y、z位置、y回転に異なる値を入力することで、ロボットのスタート位置を変更できます。"
+msgstr ""
+"ロボットはシミュレータの原点からスタートします。そのため、位置の読み取り値はすべて0"
+"です。x、y、z位置、y回転に異なる値を入力することで、ロボットのスタート位置を変更できます。"
 
 msgid ""
 "This is the servo section, where you can see the current positions of the "
 "robot's servos. You can also click get_servo_position() row to see a graph."
-msgstr "ここはサーボセクションで、ロボットのサーボの現在位置を見ることができます。get_servo_position()の行をクリックするとグラフを見ることもできます。"
+msgstr ""
+"ここはサーボセクションで、ロボットのサーボの現在位置を見ることができます。get_servo_position()"
+"の行をクリックするとグラフを見ることもできます。"
 
 msgid ""
 "This is the motor velocities section, where you can see the current "
@@ -3820,19 +3835,25 @@ msgid ""
 "This is the motor positions section, where you can see the current "
 "positions of the robot's motors. You can also click each "
 "get_motor_position_counter() row to see a graph."
-msgstr "これはモーターポジションセクションで、ロボットのモーターの現在位置を見ることができます。それぞれのget_motor_position_counter()の行をクリックするとグラフを見ることもできます。"
+msgstr ""
+"これはモーターポジションセクションで、ロボットのモーターの現在位置を見ることができます。それぞれのget_motor_position_counter("
+")の行をクリックするとグラフを見ることもできます。"
 
 msgid ""
 "This is the analog sensors section, where you can see the current readings "
 "of the robot's analog sensors. You can also click each analog() row to see "
 "a graph."
-msgstr "これはアナログセンサーのセクションで、ロボットのアナログセンサーの現在の読み取り値を見ることができます。また、それぞれのanalog()行をクリックするとグラフを見ることができます。"
+msgstr ""
+"これはアナログセンサーのセクションで、ロボットのアナログセンサーの現在の読み取り値を見ることができます。また、それぞれのanalog()"
+"行をクリックするとグラフを見ることができます。"
 
 msgid ""
 "This is the digital sensors section, where you can see the current readings "
 "of the robot's digital sensors. You can also click each digital() row to "
 "see a graph."
-msgstr "これはデジタルセンサーのセクションで、ロボットのデジタルセンサーの現在の読み取り値を見ることができます。各デジタル()行をクリックしてグラフを見ることもできます。"
+msgstr ""
+"これはデジタルセンサーのセクションで、ロボットのデジタルセンサーの現在の読み取り値を見ることができます。各デジタル()"
+"行をクリックしてグラフを見ることもできます。"
 
 msgid ""
 "This is the World tab, where you can see information about the world such "
@@ -3870,7 +3891,9 @@ msgid ""
 "Each object added to the Simulator can be moved using the x, y, z, and "
 "rotation controls. This can be useful for testing your code with different "
 "object placements."
-msgstr "シミュレータに追加された各オブジェクトは、x、y、z、回転コントロールを使って移動できます。これは、オブジェクトの配置を変えてコードをテストするのに便利です。"
+msgstr ""
+"シミュレータに追加された各オブジェクトは、x、y、z、回転コントロールを使って移動できます。これは、オブジェクトの配置を変えてコードをテストするのに便利"
+"です。"
 
 msgid ""
 "To move an object, first we need to add the object to the simulator using "
@@ -4733,7 +4756,9 @@ msgid ""
 "Use the classroom cards along the top to create a class or open one you "
 "already teach. After you pick a class, use the Home, Assignments, People, "
 "Grades, and Leaderboard tabs for day-to-day work."
-msgstr "上部にある教室カードを使ってクラスを作成するか、すでに教えているクラスを開いてください。クラスを選択した後は、「ホーム」、「課題」、「メンバー」、「成績」、「リーダーボード」タブを日々の作業に使用します。"
+msgstr ""
+"上部にある教室カードを使ってクラスを作成するか、すでに教えているクラスを開いてください。クラスを選択した後は、「ホーム」、「課題」、「メンバー」、「成績"
+"」、「リーダーボード」タブを日々の作業に使用します。"
 
 msgid "Classroom cards"
 msgstr "教室カード"
@@ -4742,7 +4767,9 @@ msgid ""
 "This scrollable row holds every class you own. The first card creates a new "
 "classroom; each card after that opens that class into the workspace below "
 "when you click it."
-msgstr "このスクロール可能な行には、あなたが所有するすべてのクラスが表示されます。最初のカードは新しいクラスを作成します。それ以降のカードは、クリックするとそのクラスが下のワークスペースに開きます。"
+msgstr ""
+"このスクロール可能な行には、あなたが所有するすべてのクラスが表示されます。最初のカードは新しいクラスを作成します。それ以降のカードは、クリックするとその"
+"クラスが下のワークスペースに開きます。"
 
 msgid ""
 "Click the Create New Classroom card to open the setup dialog and continue "
@@ -4775,7 +4802,10 @@ msgid ""
 "posts by topic; use the row menu on each assignment to edit or delete. "
 "Press Next to spotlight that list, then you will walk through creating a "
 "new assignment."
-msgstr "このクラスの課題を管理するには、**課題**を開いてください。下のリストはトピックごとに投稿をグループ化します。編集または削除するには各課題の行メニューを使用してください。編集または削除するには各課題の行メニューを使用してください。"
+msgstr ""
+"このクラスの課題を管理するには、**課題**"
+"を開いてください。下のリストはトピックごとに投稿をグループ化します。編集または削除するには各課題の行メニューを使用してください。編集または削除するには各"
+"課題の行メニューを使用してください。"
 
 msgid "Assignments workspace"
 msgstr "課題ワークスペース"
@@ -4784,7 +4814,9 @@ msgid ""
 "This panel is where posted assignments appear. When the class is new it may "
 "be empty—**Create Assignment** (top right) opens the editor; the tour goes "
 "through title, challenges, roster, due date, and publishing next."
-msgstr "このパネルには投稿された課題が表示されます。クラスが新しい場合、空になっていることがあります。**課題を作成** (右上) をクリックすると、エディタが開きます。"
+msgstr ""
+"このパネルには投稿された課題が表示されます。クラスが新しい場合、空になっていることがあります。**課題を作成** (右上) "
+"をクリックすると、エディタが開きます。"
 
 msgid "Create an assignment"
 msgstr "課題の作成"
@@ -4793,7 +4825,9 @@ msgid ""
 "Tap **Create Assignment** to open the editor. You will name the work, pick "
 "simulator challenges, choose who receives it, set topic and due date, then "
 "publish with Assign."
-msgstr "課題の作成**をタップしてエディタを開きます。課題の名前、シミュレータの課題の選択、課題の受信者の選択、トピックと期日の設定を行い、Assignで公開します。"
+msgstr ""
+"課題の作成**"
+"をタップしてエディタを開きます。課題の名前、シミュレータの課題の選択、課題の受信者の選択、トピックと期日の設定を行い、Assignで公開します。"
 
 msgid "Assignment details"
 msgstr "課題の詳細"
@@ -4812,7 +4846,9 @@ msgid ""
 "receives this post, and choose a **Topic** bucket. After the roster dialog "
 "you will return here to adjust per-challenge points and the due date before "
 "publishing."
-msgstr "クラス用**を確認し、次のステップで**アサイン先**を開いてこの投稿を受け取る人を選び、**トピック**のバケツを選択します。ロスターダイアログが表示されたら、ここに戻り、公開前にチャレンジごとのポイントや期日を調整します。"
+msgstr ""
+"クラス用**を確認し、次のステップで**アサイン先**を開いてこの投稿を受け取る人を選び、**トピック**"
+"のバケツを選択します。ロスターダイアログが表示されたら、ここに戻り、公開前にチャレンジごとのポイントや期日を調整します。"
 
 msgid "Open Assign to"
 msgstr "アサイン先を開く"
@@ -4831,7 +4867,9 @@ msgid ""
 "or pick individuals—you need at least one student before you can publish. "
 "Tap **Done** to save your picks and advance the tour. **Next** moves on "
 "without applying changes you only made here."
-msgstr "このダイアログはこの投稿のクラス名簿を表示します。全生徒**をトグルするか、個人を選択します。Done**をタップすると、ピックが保存され、ツアーに進みます。 **Next**はここで行った変更を適用せずに次に進みます。"
+msgstr ""
+"このダイアログはこの投稿のクラス名簿を表示します。全生徒**をトグルするか、個人を選択します。Done**"
+"をタップすると、ピックが保存され、ツアーに進みます。 **Next**はここで行った変更を適用せずに次に進みます。"
 
 msgid "Points and due date"
 msgstr "ポイントおよび期日"
@@ -4842,7 +4880,10 @@ msgid ""
 "different weights, then pick a **Due date** for the class. When you are "
 "satisfied, continue to **Assign** to publish (or Next to skip publishing "
 "while finishing the tour)."
-msgstr "左側でチェックしたチャレンジの合計が自動的に更新されます。異なるウェイトが必要な場合は、テーブルを広げて**チャレンジごとのポイント**を設定し、クラスの**期限**を選んでください。満足がいったら、**Assign**に進み、公開します（ツアーを終える間、公開をスキップするにはNext）。"
+msgstr ""
+"左側でチェックしたチャレンジの合計が自動的に更新されます。異なるウェイトが必要な場合は、テーブルを広げて**チャレンジごとのポイント**"
+"を設定し、クラスの**期限**を選んでください。満足がいったら、**Assign**"
+"に進み、公開します（ツアーを終える間、公開をスキップするにはNext）。"
 
 msgid "Publish the assignment"
 msgstr "課題を公表する"
@@ -4851,7 +4892,9 @@ msgid ""
 "Tap **Assign** to save the assignment to the class. Use the X on the left "
 "to close without saving, or press Next to leave the tour on this screen "
 "without publishing."
-msgstr "課題をクラスに保存するには、**割り当て**をタップします。保存せずに閉じるには左のXを使用するか、公開せずにこの画面のままにしておくには次へを押してください。"
+msgstr ""
+"課題をクラスに保存するには、**割り当て**"
+"をタップします。保存せずに閉じるには左のXを使用するか、公開せずにこの画面のままにしておくには次へを押してください。"
 
 msgid "Find it in the list"
 msgstr "リストから探す"
@@ -4878,7 +4921,10 @@ msgid ""
 "students and challenges appear, use Export filters next to Export CSV for "
 "scoped downloads, and open See Details to adjust per-challenge scores or "
 "overrides."
-msgstr "成績評価ブックを開く: 期限日または投稿日で課題をフィルタし、表示される学生と課題をフィルタし、CSVエクスポートの隣にあるエクスポートフィルタを使用してスコープ付きダウンロードを行い、詳細を見るを開いて課題ごとのスコアまたはオーバーライドを調整します。"
+msgstr ""
+"成績評価ブックを開く: "
+"期限日または投稿日で課題をフィルタし、表示される学生と課題をフィルタし、CSVエクスポートの隣にあるエクスポートフィルタを使用してスコープ付きダウンロー"
+"ドを行い、詳細を見るを開いて課題ごとのスコアまたはオーバーライドを調整します。"
 
 msgid "Leaderboard tab"
 msgstr "リーダーボードタブ"
@@ -4892,7 +4938,9 @@ msgid ""
 "This is your student classroom hub. Join a class with the button below; "
 "once you are inside a class, the guided tour walks through each top tab and "
 "the assignment details window."
-msgstr "ここはあなたの学生教室のハブです。下のボタンからクラスに参加してください。クラス内に入ると、ガイドツアーが各トップタブと課題の詳細ウィンドウを説明します。"
+msgstr ""
+"ここはあなたの学生教室のハブです。下のボタンからクラスに参加してください。クラス内に入ると、ガイドツアーが各トップタブと課題の詳細ウィンドウを説明します"
+"。"
 
 msgid ""
 "Tap Join Class, enter the invite code from your teacher, choose a display "
@@ -4909,13 +4957,17 @@ msgid ""
 "From the Leaderboard tab you explore class challenge boards. Inside, switch "
 "between Default JBC Challenges (always-on simulator scenes) and Limited "
 "Challenges (timed or attempt-limited events)."
-msgstr "Leaderboard（リーダーボード）タブでは、各クラスのチャレンジボードを見ることができます。デフォルトJBCチャレンジ(常時シミュレーターシーン)とリミテッドチャレンジ(時間制限またはトライ数制限イベント)を切り替えることができます。"
+msgstr ""
+"Leaderboard（リーダーボード）タブでは、各クラスのチャレンジボードを見ることができます。デフォルトJBCチャレンジ(常時シミュレーターシーン)"
+"とリミテッドチャレンジ(時間制限またはトライ数制限イベント)を切り替えることができます。"
 
 msgid ""
 "This board lists the standard Botball challenges everyone can practice. "
 "Compare your progress with classmates, export a PDF summary, jump to your "
 "row, or review badges you have earned."
-msgstr "このボードには、誰もが練習できる定番のボットボール・チャレンジが掲載されています。クラスメートと進捗状況を比較したり、サマリーをPDFでエクスポートしたり、自分の行にジャンプしたり、獲得したバッジを確認したりできます。"
+msgstr ""
+"このボードには、誰もが練習できる定番のボットボール・チャレンジが掲載されています。クラスメートと進捗状況を比較したり、サマリーをPDFでエクスポートした"
+"り、自分の行にジャンプしたり、獲得したバッジを確認したりできます。"
 
 msgid ""
 "Download a PDF snapshot of how you are doing on the visible "
@@ -5278,7 +5330,9 @@ msgid ""
 "Published work lands in the Assignments tab under its topic. The "
 "highlighted row is the one you just added. Press Next, then you will open "
 "that row to see details and reach your challenges."
-msgstr "公開された作品は、[課題] タブのトピックの下に表示されます。ハイライトされた行は、今追加したものです。次へ] を押すと、その行が開いて詳細が表示され、課題に到達できます。"
+msgstr ""
+"公開された作品は、[課題] タブのトピックの下に表示されます。ハイライトされた行は、今追加したものです。次へ] "
+"を押すと、その行が開いて詳細が表示され、課題に到達できます。"
 
 msgid "Select your new assignment"
 msgstr "新しい任務を選択する"
@@ -5287,7 +5341,9 @@ msgid ""
 "Click the highlighted assignment row once. That selects it and opens the "
 "details panel below the row so you can open **See Assigned Challenges** "
 "next."
-msgstr "ハイライトされた課題の行を一度クリックします。すると、その行が選択され、その行の下に詳細パネルが開きますので、次に**割り当てられた課題を見る**を開くことができます。"
+msgstr ""
+"ハイライトされた課題の行を一度クリックします。すると、その行が選択され、その行の下に詳細パネルが開きますので、次に**割り当てられた課題を見る**"
+"を開くことができます。"
 
 msgid "See assigned challenges"
 msgstr "割り当てられた課題を見る"
@@ -5296,7 +5352,9 @@ msgid ""
 "In the details panel, tap **See Assigned Challenges** to open the list of "
 "simulator scenes for this post. You will use **Go to Challenge** there to "
 "jump into a scene."
-msgstr "詳細パネルで、**See Assigned Challenges**をタップして、この投稿のシミュレーターシーンのリストを開きます。そこで**Go to Challenge**を使ってシーンにジャンプします。"
+msgstr ""
+"詳細パネルで、**See Assigned Challenges**をタップして、この投稿のシミュレーターシーンのリストを開きます。そこで**Go "
+"to Challenge**を使ってシーンにジャンプします。"
 
 msgid "Open a challenge from here"
 msgstr "ここからチャレンジ"
@@ -5305,7 +5363,1749 @@ msgid ""
 "Each row lists one assigned scene. Use **Go to Challenge** to open that "
 "simulator challenge in a new flow—handy for previewing what students will "
 "see. Close the dialog when you are done, then continue the tour."
-msgstr "各行には1つの割り当てられたシーンが表示されます。Go to Challenge**を使用すると、そのシミュレーターの課題を新しいフローで開くことができます。終わったらダイアログを閉じ、ツアーを続けてください。"
+msgstr ""
+"各行には1つの割り当てられたシーンが表示されます。Go to "
+"Challenge**を使用すると、そのシミュレーターの課題を新しいフローで開くことができます。終わったらダイアログを閉じ、ツアーを続けてください。"
+
+msgid ""
+"Switch between Default JBC Challenges and Limited Challenges to see how the "
+"class is performing. Use Export All General Scores for a PDF of each "
+"student's completion status, or Export All Detailed Scores for success and "
+"failure goals per challenge."
+msgstr ""
+
+msgid "Edit challenge conditions & items"
+msgstr ""
+
+msgid "KISS IDE Theme"
+msgstr ""
+
+msgid "Toggle dark mode for the IDE"
+msgstr ""
+
+msgid "(Response cut off: it reached the length limit.)"
+msgstr ""
+
+msgid "Driving forwards, backwards, and adjusting motor speeds"
+msgstr ""
+
+msgid ""
+"Drive the length of Mat B, straddling the blue/purple dashed line without "
+"either wheel crossing or touching the line."
+msgstr ""
+
+msgid ""
+"Driving forwards and backwards over a set distance to drive in a straight "
+"line and ensure the robot starts from the same position every time."
+msgstr ""
+
+msgid ""
+"Drive the robot to the can in circle 9, touch it (without knocking it down "
+"or moving it outside the number 9 circle), and return to the starting area "
+"(behind the black line)."
+msgstr ""
+
+msgid "Learning to turn."
+msgstr ""
+
+msgid "Drive out and around the can in circle 6 and return to the start area."
+msgstr ""
+
+msgid "Making precision turns and movements."
+msgstr ""
+
+msgid ""
+"Drive out and park in the first garage, return to the start area, then "
+"drive out and park in the second garage without touching any solid lines of "
+"the garage."
+msgstr ""
+
+msgid "Make precision turns <90° and >90°"
+msgstr ""
+
+msgid ""
+"Drive out and touch each of the numbered red circles with at least one of "
+"the robot's wheels in sequential order (1, 2, 3, etc.) through 8."
+msgstr ""
+
+msgid "Precision robot driving."
+msgstr ""
+
+msgid ""
+"Drive over or touch all the odd-numbered circles without touching or "
+"driving over any even circles."
+msgstr ""
+
+msgid "Precision robot driving and recognizing repeated actions."
+msgstr ""
+
+msgid ""
+"The robot will weave in and out of the can a figure 8 pattern, going out, "
+"and returning to the start box."
+msgstr ""
+
+msgid "Precision robot driving and engineering an effector to push the cans."
+msgstr ""
+
+msgid ""
+"In a single run, the robot will push the can 2 into the green garage, can 9 "
+"into the blue garage, and can 10 into the yellow garage."
+msgstr ""
+
+msgid "Precision robot driving and engineering effectors (blades, claws, etc.)."
+msgstr ""
+
+msgid ""
+"In a single run, the robot will manipulate at least 5 upright cans behind "
+"the starting line."
+msgstr ""
+
+msgid ""
+"In a single run, the robot will manipulate at least 5 upright cans back "
+"into circles 1-7."
+msgstr ""
+
+msgid "Learning to use one servo and planning servo placement for a challenge."
+msgstr ""
+
+msgid ""
+"Drive out and stop in front of circle 7, wait 3 seconds and chop/touch the "
+"can with the arm or claw."
+msgstr ""
+
+msgid "Learning to use the servo motor."
+msgstr ""
+
+msgid ""
+"Drive out to circle 12, stop, and wave (move the servo up and down). Repeat "
+"with circles 3, 6, and 9."
+msgstr ""
+
+msgid "Drive out and touch the numbered circles with the claw."
+msgstr ""
+
+msgid "Precision robot driving and engineering an effector to pick up a can."
+msgstr ""
+
+msgid "Drive to pick up the can in circle 11 and return it to the starting box."
+msgstr ""
+
+msgid "Precision robot driving and engineering an effector to pick up cans."
+msgstr ""
+
+msgid ""
+"In a single run, the robot will pick up can 2 and place it in the green "
+"garage, can 9 and place it in the blue garage, and can 10 and place it in "
+"the yellow garage."
+msgstr ""
+
+msgid "Precision robot driving and engineering effectors utilizing a servo motor."
+msgstr ""
+
+msgid ""
+"The robot will get the cans off the platform and bring them to the starting "
+"box."
+msgstr ""
+
+msgid "Precision manipulating."
+msgstr ""
+
+msgid "The robot wills tack one can on top of the other."
+msgstr ""
+
+msgid "Precision robot driving using a digital touch sensor."
+msgstr ""
+
+msgid "The robot leaves the starting area and touches the wall or a heavy object."
+msgstr ""
+
+msgid "Learn to use sensors to solve a simple maze with known turns (right turns)."
+msgstr ""
+
+msgid "Complete the maze using sensors"
+msgstr ""
+
+msgid ""
+"Learn how to use the rangefinder (ET) sensor to sense an object and stop "
+"before hitting the object."
+msgstr ""
+
+msgid ""
+"On two separate runs, the robot has to sense the wall (ream of paper) that "
+"has been randomly placed on the mat, drive out to it, and stopping with "
+"approximately 4 1/4 inches of the wall without touching it."
+msgstr ""
+
+msgid ""
+"Learn to use a sensor to find a can, precision driving, and engineering an "
+"effector to pick up a can."
+msgstr ""
+
+msgid ""
+"The robot will sense the can using the rangefinder, pick it up, and bring "
+"it back to the starting box."
+msgstr ""
+
+msgid "Learning to use the reflectance sensor to find a black line on the mat."
+msgstr ""
+
+msgid ""
+"Drive out and stop once the sensor senses the black line on the starting "
+"box from two different starting positions on the mat."
+msgstr ""
+
+msgid ""
+"Learning to use the reflectance sensor and a bang-bang algorithm to follow "
+"a black line."
+msgstr ""
+
+msgid ""
+"The robot will follow the black line using the reflectance sensor to the "
+"purple Line B on the mat."
+msgstr ""
+
+msgid "Base Scene - 2026 Botball Explorer Game Table"
+msgstr ""
+
+msgid ""
+"A base scene. Intended to be augmented to create the full Botball Explorer "
+"game table"
+msgstr ""
+
+msgid "BEX mat"
+msgstr ""
+
+msgid "Low Red Cube"
+msgstr ""
+
+msgid "High Red Cube"
+msgstr ""
+
+msgid "Red Cube Pallet"
+msgstr ""
+
+msgid "Low Green Cube"
+msgstr ""
+
+msgid "Top Green Cube"
+msgstr ""
+
+msgid "Low Yellow Cube"
+msgstr ""
+
+msgid "Top Yellow Cube"
+msgstr ""
+
+msgid "Middle Pallet"
+msgstr ""
+
+msgid "Brown Cube"
+msgstr ""
+
+msgid "Middle Red Cube"
+msgstr ""
+
+msgid "Middle Green Cube"
+msgstr ""
+
+msgid "Middle Yellow Cube"
+msgstr ""
+
+msgid "Middle Green Pallet"
+msgstr ""
+
+msgid "4in Green Cube"
+msgstr ""
+
+msgid "Left Cone"
+msgstr ""
+
+msgid "Right Cone"
+msgstr ""
+
+msgid "Right Stack Yellow Cube"
+msgstr ""
+
+msgid "Right Stack Green Cube"
+msgstr ""
+
+msgid "Right Stack Red Cube"
+msgstr ""
+
+msgid "Mat Center"
+msgstr ""
+
+msgid "2026 Botball Explorer Sandbox"
+msgstr ""
+
+msgid "A sandbox scene for 2026 Botball Explorer."
+msgstr ""
+
+msgid "Start Box A"
+msgstr ""
+
+msgid "Start Box B"
+msgstr ""
+
+msgid "Loading Zone"
+msgstr ""
+
+msgid "Black Line 1"
+msgstr ""
+
+msgid "Black Line 2"
+msgstr ""
+
+msgid "Black Line 3"
+msgstr ""
+
+msgid "Black Line 4"
+msgstr ""
+
+msgid "Black Line 5"
+msgstr ""
+
+msgid "Botball Explorer 1"
+msgstr ""
+
+msgid "Botball Explorer Mission 1: Waypoint Alpha"
+msgstr ""
+
+msgid "Basic autonomous navigation and stopping at a specific location."
+msgstr ""
+
+msgid "The robot must drive forward into the zone adjacent to Start Box A."
+msgstr ""
+
+msgid ""
+"The robot must stop in the zone adjacent to Start Box A and then return to "
+"Start Box A."
+msgstr ""
+
+msgid "Stop Box"
+msgstr ""
+
+msgid "Botball Explorer 2"
+msgstr ""
+
+msgid "Botball Explorer Mission 2: Relocate the Red Cube"
+msgstr ""
+
+msgid "Object displacement and bulldozing."
+msgstr ""
+
+msgid "The Large Red cube and its pallet are both off the black line."
+msgstr ""
+
+msgid ""
+"Both Small Red Cubes are off the black line. The Small Red Cubes are not "
+"required to remain stacked."
+msgstr ""
+
+msgid "Botball Explorer 3"
+msgstr ""
+
+msgid "Botball Explorer Mission 3: Mixed Freight"
+msgstr ""
+
+msgid "Object manipulation, placement accuracy, and stacking."
+msgstr ""
+
+msgid ""
+"Create one stack consisting of a Green Cube on top of a Yellow Cube, or a "
+"Yellow Cube on top of a Green Cube."
+msgstr ""
+
+msgid "Create a second stack consisting of a Green Cube and a Yellow Cube."
+msgstr ""
+
+msgid ""
+"Create 2 stacks: 1) Green Cube on top of a Yellow Cube, and 2)Yellow Cube "
+"on top of a Green Cube (opposite color arrangements)."
+msgstr ""
+
+msgid "Top Green Cube Top"
+msgstr ""
+
+msgid "Top Green Cube Bottom"
+msgstr ""
+
+msgid "Top Green Cube Left"
+msgstr ""
+
+msgid "Top Green Cube Right"
+msgstr ""
+
+msgid "Top Green Cube Front"
+msgstr ""
+
+msgid "Top Green Cube Back"
+msgstr ""
+
+msgid "Low Green Cube Top"
+msgstr ""
+
+msgid "Low Green Cube Bottom"
+msgstr ""
+
+msgid "Low Green Cube Left"
+msgstr ""
+
+msgid "Low Green Cube Right"
+msgstr ""
+
+msgid "Low Green Cube Front"
+msgstr ""
+
+msgid "Low Green Cube Back"
+msgstr ""
+
+msgid "Top Yellow Cube Top"
+msgstr ""
+
+msgid "Top Yellow Cube Bottom"
+msgstr ""
+
+msgid "Top Yellow Cube Left"
+msgstr ""
+
+msgid "Top Yellow Cube Right"
+msgstr ""
+
+msgid "Top Yellow Cube Front"
+msgstr ""
+
+msgid "Top Yellow Cube Back"
+msgstr ""
+
+msgid "Low Yellow Cube Top"
+msgstr ""
+
+msgid "Low Yellow Cube Bottom"
+msgstr ""
+
+msgid "Low Yellow Cube Left"
+msgstr ""
+
+msgid "Low Yellow Cube Right"
+msgstr ""
+
+msgid "Low Yellow Cube Front"
+msgstr ""
+
+msgid "Low Yellow Cube Back"
+msgstr ""
+
+msgid "Botball Explorer 4"
+msgstr ""
+
+msgid "Botball Explorer Mission 4: Remove the Hazard"
+msgstr ""
+
+msgid "Object displacement, maniulation, and simultaneous task completion."
+msgstr ""
+
+msgid "An Orange Pom is off the black line."
+msgstr ""
+
+msgid "An Orange Pom and a Blue Pom simultaneously off the black line."
+msgstr ""
+
+msgid "Botball Explorer 5"
+msgstr ""
+
+msgid "Botball Explorer Mission 5: Top Shelf Delivery"
+msgstr ""
+
+msgid "Object manipulation, vertical placement, and end-effector design."
+msgstr ""
+
+msgid "A Small Red Cube is on top of the Large Red Cube."
+msgstr ""
+
+msgid "Both Small Red Cubes are on top of the Large Red Cube."
+msgstr ""
+
+msgid "Low 2-inch Red Cube Top"
+msgstr ""
+
+msgid "Low 2-inch Red Cube Bottom"
+msgstr ""
+
+msgid "Low 2-inch Red Cube Left"
+msgstr ""
+
+msgid "Low 2-inch Red Cube Back"
+msgstr ""
+
+msgid "Low 2-inch Red Cube Front"
+msgstr ""
+
+msgid "Low 2-inch Red Cube Right"
+msgstr ""
+
+msgid "High 2-inch Red Cube Top"
+msgstr ""
+
+msgid "High 2-inch Red Cube Bottom"
+msgstr ""
+
+msgid "High 2-inch Red Cube Left"
+msgstr ""
+
+msgid "High 2-inch Red Cube Back"
+msgstr ""
+
+msgid "High 2-inch Red Cube Front"
+msgstr ""
+
+msgid "High 2-inch Red Cube Right"
+msgstr ""
+
+msgid "4-inch Red Cube Top"
+msgstr ""
+
+msgid "4-inch Red Cube Bottom"
+msgstr ""
+
+msgid "4-inch Red Cube Left"
+msgstr ""
+
+msgid "4-inch Red Cube Back"
+msgstr ""
+
+msgid "4-inch Red Cube Front"
+msgstr ""
+
+msgid "4-inch Red Cube Right"
+msgstr ""
+
+msgid "Botball Explorer 6"
+msgstr ""
+
+msgid "Botball Explorer Mission 6: Pallet Builder"
+msgstr ""
+
+msgid ""
+"Multi-object manipulation, spatial reasoning, cargo management, and "
+"palletized transport."
+msgstr ""
+
+msgid ""
+"Place a 4 Green and Yellow Cubes onto a single pallet. A cube is on the "
+"pallet if touching the upper surface or ontop of another cube that is on "
+"the pallet."
+msgstr ""
+
+msgid ""
+"The pallet is fully within a starting box and is not touching any black "
+"line."
+msgstr ""
+
+msgid "Pallet Top"
+msgstr ""
+
+msgid "Pallet Bottom"
+msgstr ""
+
+msgid "Botball Explorer 7"
+msgstr ""
+
+msgid "Botball Explorer Mission 7: Hazard Containment"
+msgstr ""
+
+msgid "Lifting poms and moving them into enclosures."
+msgstr ""
+
+msgid "One Blue Pom and One Orange Poom are fully within the same PVC enclosure."
+msgstr ""
+
+msgid ""
+"A second PVC enclosure contains at least one Blue Pom and one Orange Pom, "
+"each fully within the enclosure. The Base and Bonus must use different "
+"enclosures."
+msgstr ""
+
+msgid "PVC Enclosure Left"
+msgstr ""
+
+msgid "PVC Enclosure Middle"
+msgstr ""
+
+msgid "PVC Enclosure Right"
+msgstr ""
+
+msgid "Botball Explorer 8"
+msgstr ""
+
+msgid "Botball Explorer Mission 8: Deliver the Red Cube"
+msgstr ""
+
+msgid "Lifting palletized cubes up onto a platform."
+msgstr ""
+
+msgid "The pallet with the Large Red Cube is on top of the Loading Dock."
+msgstr ""
+
+msgid ""
+"One or more Small Red Cubes are on top of the Large Red Cube while the "
+"pallet is on the Loading Dock."
+msgstr ""
+
+msgid "Loading Dock Top"
+msgstr ""
+
+msgid "Botball Explorer 9"
+msgstr ""
+
+msgid "Botball Explorer Mission 9: Recover Botguy"
+msgstr ""
+
+msgid "Navigating to a known coordinate and extracting a high-mass object."
+msgstr ""
+
+msgid "The robot is touching Botguy."
+msgstr ""
+
+msgid ""
+"Botguy is completely outside of the PVC enclosures and is touching the "
+"warehouse floor."
+msgstr ""
+
+msgid "Warehouse Floor"
+msgstr ""
+
+msgid "Botball Explorer 10"
+msgstr ""
+
+msgid "Botball Explorer Mission 10: Waypoint Bravo"
+msgstr ""
+
+msgid ""
+"The robot enters the zone adjacent to Starting Box B and comes to a clear "
+"and complete stop."
+msgstr ""
+
+msgid ""
+"The robot subsequently returns fully within Starting Box B and comes to a "
+"clear and complete stop."
+msgstr ""
+
+msgid "Botball Explorer 11"
+msgstr ""
+
+msgid "Botball Explorer Mission 11: Hazard Disposal"
+msgstr ""
+
+msgid "Precise driving and servo movement for object delivery"
+msgstr ""
+
+msgid "One Orange Pom is in a basket."
+msgstr ""
+
+msgid "Two or more Orange Poms are in the same basket."
+msgstr ""
+
+msgid "Inside Right Basket"
+msgstr ""
+
+msgid "Inside Left Basket"
+msgstr ""
+
+msgid "Botball Explorer 12"
+msgstr ""
+
+msgid "Botball Explorer Mission 12: Restack the Freight"
+msgstr ""
+
+msgid "Precise driving and articulating cubes into a stack."
+msgstr ""
+
+msgid ""
+"Two spilled cubes form a scoring stack - one spilled cube is on top of "
+"another spilled cube."
+msgstr ""
+
+msgid ""
+"The scoring stack remains intact and the lower cube of the stack is "
+"touching the black line."
+msgstr ""
+
+msgid "Green Cube Top"
+msgstr ""
+
+msgid "Green Cube Left"
+msgstr ""
+
+msgid "Green Cube Back"
+msgstr ""
+
+msgid "Green Cube Front"
+msgstr ""
+
+msgid "Green Cube Right"
+msgstr ""
+
+msgid "Green Cube Bottom"
+msgstr ""
+
+msgid "Red Cube Top"
+msgstr ""
+
+msgid "Red Cube Left"
+msgstr ""
+
+msgid "Red Cube Back"
+msgstr ""
+
+msgid "Red Cube Front"
+msgstr ""
+
+msgid "Red Cube Right"
+msgstr ""
+
+msgid "Red Cube Bottom"
+msgstr ""
+
+msgid "Yellow Cube Top"
+msgstr ""
+
+msgid "Yellow Cube Left"
+msgstr ""
+
+msgid "Yellow Cube Back"
+msgstr ""
+
+msgid "Yellow Cube Front"
+msgstr ""
+
+msgid "Yellow Cube Right"
+msgstr ""
+
+msgid "Yellow Cube Bottom"
+msgstr ""
+
+msgid "Botball Explorer 13"
+msgstr ""
+
+msgid "Botball Explorer Mission 13: Rebuild the Shipment"
+msgstr ""
+
+msgid "Bulldozing and multi-object stacking."
+msgstr ""
+
+msgid "All three Unstraight Cubes are off the black line."
+msgstr ""
+
+msgid ""
+"Two Unstraight Cubes form a scoring stack - one Unstraight Cube is on top "
+"of another Unstraight Cube."
+msgstr ""
+
+msgid "All three Unstraight Cubes form a scoring stack."
+msgstr ""
+
+msgid "Botball Explorer 14"
+msgstr ""
+
+msgid "Botball Explorer Mission 14: Traffic Control"
+msgstr ""
+
+msgid "Precision bulldozing and object delivery."
+msgstr ""
+
+msgid "Both Traffic Cones are off the black line."
+msgstr ""
+
+msgid "A Traffic Cone is in the Loading Zone."
+msgstr ""
+
+msgid "Botball Explorer 15"
+msgstr ""
+
+msgid "Botball Explorer Mission 15: Hazard Disposal #2"
+msgstr ""
+
+msgid "Precision driving and servo movement for object delivery."
+msgstr ""
+
+msgid "One Blue Pom is in a basket."
+msgstr ""
+
+msgid "Two or more Blue Poms are in the same basket."
+msgstr ""
+
+msgid "Botball Explorer 16"
+msgstr ""
+
+msgid "Botball Explorer Mission 16: Freight Shelving"
+msgstr ""
+
+msgid "Articulating a small cube onto a tall platform."
+msgstr ""
+
+msgid ""
+"At least one cube originating from the Spilled Cube are is on top of the "
+"Large Green Cube."
+msgstr ""
+
+msgid ""
+"Two or more cubes originating from the Spilled Cube area are on top of the "
+"Large Green Cube."
+msgstr ""
+
+msgid "greenCubeTop"
+msgstr ""
+
+msgid "greenCubeBottom"
+msgstr ""
+
+msgid "greenCubeLeft"
+msgstr ""
+
+msgid "greenCubeRight"
+msgstr ""
+
+msgid "greenCubeFront"
+msgstr ""
+
+msgid "greenCubeBack"
+msgstr ""
+
+msgid "redCubeTop"
+msgstr ""
+
+msgid "redCubeBottom"
+msgstr ""
+
+msgid "redCubeLeft"
+msgstr ""
+
+msgid "redCubeRight"
+msgstr ""
+
+msgid "redCubeFront"
+msgstr ""
+
+msgid "redCubeBack"
+msgstr ""
+
+msgid "yellowCubeTop"
+msgstr ""
+
+msgid "yellowCubeBottom"
+msgstr ""
+
+msgid "yellowCubeLeft"
+msgstr ""
+
+msgid "yellowCubeRight"
+msgstr ""
+
+msgid "yellowCubeFront"
+msgstr ""
+
+msgid "yellowCubeBack"
+msgstr ""
+
+msgid "largeGreenCubeTop"
+msgstr ""
+
+msgid "largeGreenCubeBottom"
+msgstr ""
+
+msgid "largeGreenCubeLeft"
+msgstr ""
+
+msgid "largeGreenCubeRight"
+msgstr ""
+
+msgid "largeGreenCubeFront"
+msgstr ""
+
+msgid "largeGreenCubeBack"
+msgstr ""
+
+msgid "Botball Explorer 17"
+msgstr ""
+
+msgid "Botball Explorer Mission 17: Freight Racking"
+msgstr ""
+
+msgid ""
+"At least one cube originating from the Unstraight Cube are is on top of the "
+"Large Brown Cube."
+msgstr ""
+
+msgid ""
+"Two or more cubes originating from the Unstraight Cube area are on top of "
+"the Large Brown Cube."
+msgstr ""
+
+msgid "Brown Cube Top"
+msgstr ""
+
+msgid "Brown Cube Bottom"
+msgstr ""
+
+msgid "Brown Cube Left"
+msgstr ""
+
+msgid "Brown Cube Right"
+msgstr ""
+
+msgid "Brown Cube Front"
+msgstr ""
+
+msgid "Brown Cube Back"
+msgstr ""
+
+msgid "Botball Explorer 18"
+msgstr ""
+
+msgid "Botball Explorer Mission 18: Safety First, All Hands on Deck"
+msgstr ""
+
+msgid "Precision driving and servo use for multi-object delivery."
+msgstr ""
+
+msgid "Botguy is in the Loading Zone."
+msgstr ""
+
+msgid ""
+"Botguy is in the Loading Zone and least one Traffic Cone is fully within "
+"the Loading Zone."
+msgstr ""
+
+msgid "Botguy and both Traffic Cones are fully within the Loading Zone."
+msgstr ""
+
+msgid "Botball Explorer Mission 1"
+msgstr ""
+
+msgid "Robot Did Not Stop"
+msgstr ""
+
+msgid "Robot did not stop in the adjacent zone"
+msgstr ""
+
+msgid "Robot Returned to Start Box"
+msgstr ""
+
+msgid "Robot returned to the start box"
+msgstr ""
+
+msgid "Reach the end other zone"
+msgstr ""
+
+msgid "Bonus: Return to starting box"
+msgstr ""
+
+msgid "Did not stop in the adjacent zone"
+msgstr ""
+
+msgid "Botball Explorer Mission 2"
+msgstr ""
+
+msgid "Pallet Touch Black Line"
+msgstr ""
+
+msgid "Pallet touched the black line"
+msgstr ""
+
+msgid "Large Red Cube Not Touch Black Line"
+msgstr ""
+
+msgid "Large Red Cube did not touch the black line"
+msgstr ""
+
+msgid "Low Red Cube Not Touch Black Line"
+msgstr ""
+
+msgid "Low Red Cube did not touch the black line"
+msgstr ""
+
+msgid "High Red Cube Not Touch Black Line"
+msgstr ""
+
+msgid "High Red Cube did not touch the black line"
+msgstr ""
+
+msgid "Pallet Not Touching the Black Line"
+msgstr ""
+
+msgid "Large Red Cube Not Touching the Black Line"
+msgstr ""
+
+msgid "Bonus: Low Red Cube Not Touching the Black Line"
+msgstr ""
+
+msgid "Bonus: High Red Cube Not Touching the Black Line"
+msgstr ""
+
+msgid "Pallet Touching the Black Line"
+msgstr ""
+
+msgid "Large Red Cube Touching the Black Line"
+msgstr ""
+
+msgid "Botball Explorer Mission 3"
+msgstr ""
+
+msgid "Green Cube Stacked on Yellow"
+msgstr ""
+
+msgid "Green Cube stacked on Yellow Cube"
+msgstr ""
+
+msgid "Yellow Cube Stacked on Green"
+msgstr ""
+
+msgid "Yellow Cube stacked on Green Cube"
+msgstr ""
+
+msgid "Bonus: Second stack consisting of Green and Yellow Cube"
+msgstr ""
+
+msgid "Either Green Cube stacked on Yellow or Yellow Cube stacked on Green"
+msgstr ""
+
+msgid "Advanced Bonus: Both stacks consisting of Green and Yellow Cube"
+msgstr ""
+
+msgid "Both Green Cube stacked on Yellow and Yellow Cube stacked on Green"
+msgstr ""
+
+msgid ""
+"Advanced Bonus: Two stacks such that Green Cube is stacked on Yellow and "
+"Yellow Cube is stacked on Green"
+msgstr ""
+
+msgid "Botball Explorer Mission 4"
+msgstr ""
+
+msgid "Orange Pom Not Touch Black Line"
+msgstr ""
+
+msgid "Orange Pom did not touch the black line"
+msgstr ""
+
+msgid "Blue Pom Not Touch Black Line"
+msgstr ""
+
+msgid "Blue Pom did not touch the black line"
+msgstr ""
+
+msgid "Bonus"
+msgstr ""
+
+msgid "Both an Orange Pom and a Blue Pom did not touch the black line"
+msgstr ""
+
+msgid "Botball Explorer Mission 5"
+msgstr ""
+
+msgid "Small Red Cube on Large Red Cube"
+msgstr ""
+
+msgid "Small Red Cube stacked on Large Red Cube"
+msgstr ""
+
+msgid "Bonus: Both Small Red Cubes stacked on Large Red Cube"
+msgstr ""
+
+msgid "Both Small Red Cubes stacked on Large Red Cube"
+msgstr ""
+
+msgid "Botball Explorer Mission 6"
+msgstr ""
+
+msgid "Top Green Cube on Pallet"
+msgstr ""
+
+msgid "Top Green Cube stacked on Pallet"
+msgstr ""
+
+msgid "Top Yellow Cube on Pallet"
+msgstr ""
+
+msgid "Top Yellow Cube stacked on Pallet"
+msgstr ""
+
+msgid "Bottom Green Cube on Pallet"
+msgstr ""
+
+msgid "Bottom Green Cube stacked on Pallet"
+msgstr ""
+
+msgid "Bottom Yellow Cube on Pallet"
+msgstr ""
+
+msgid "Bottom Yellow Cube stacked on Pallet"
+msgstr ""
+
+msgid "Bonus: Pallet fully within Start Box A or Start Box B"
+msgstr ""
+
+msgid "Pallet fully within Start Box A or Start Box B"
+msgstr ""
+
+msgid "Botball Explorer Mission 7"
+msgstr ""
+
+msgid "Blue and Orange Poms in PVC"
+msgstr ""
+
+msgid "Blue and Orange Poms in Different PVC"
+msgstr ""
+
+msgid "One Blue and one Orange Poms in PVC"
+msgstr ""
+
+msgid "Bonus: One Blue and one Orange Poms in Different PVC"
+msgstr ""
+
+msgid "Botball Explorer Mission 8"
+msgstr ""
+
+msgid "Large Red Cube and Pallet on Loading Dock"
+msgstr ""
+
+msgid "Bonus: Small Red Cube on Large Red Cube on Loading Dock"
+msgstr ""
+
+msgid "Small Red Cube on Large Red Cube on Loading Dock"
+msgstr ""
+
+msgid "Botball Explorer Mission 9"
+msgstr ""
+
+msgid "Robot Touch Botguy"
+msgstr ""
+
+msgid "The Robot touched Botguy"
+msgstr ""
+
+msgid ""
+"Botguy is completely outside the enclosure AND is touching the warehouse "
+"floor"
+msgstr ""
+
+msgid ""
+"Bonus: Botguy is completely outside the enclosure AND is touching the "
+"warehouse floor"
+msgstr ""
+
+msgid "Botball Explorer Mission 10"
+msgstr ""
+
+msgid "The Robot did not stop in the stop box"
+msgstr ""
+
+msgid "The Robot returned to the start box"
+msgstr ""
+
+msgid "Base Mission"
+msgstr ""
+
+msgid "The Robot completed the Base Mission"
+msgstr ""
+
+msgid "Robot in End Box Not Touching Black Line"
+msgstr ""
+
+msgid "The Robot is in the end box and not touching the black line"
+msgstr ""
+
+msgid "Robot Entered End Box and did not touch the black line"
+msgstr ""
+
+msgid "Bonus: Robot returned to the start box"
+msgstr ""
+
+msgid "Botball Explorer Mission 11"
+msgstr ""
+
+msgid "Orange Pom in Basket"
+msgstr ""
+
+msgid "One orange pom in the basket"
+msgstr ""
+
+msgid "2 or more orange poms are in the basket"
+msgstr ""
+
+msgid "One Orange Pom in Basket"
+msgstr ""
+
+msgid "Bonus: 2 or more Orange Poms in Basket"
+msgstr ""
+
+msgid "Botball Explorer Mission 12"
+msgstr ""
+
+msgid "Botball Explorer Mission 13"
+msgstr ""
+
+msgid "All Cubes Off Black Line"
+msgstr ""
+
+msgid "All cubes are off the black line"
+msgstr ""
+
+msgid "Two cubes are stacked on top of each other"
+msgstr ""
+
+msgid "Advanced Bonus"
+msgstr ""
+
+msgid "All three cubes are stacked on top of each other"
+msgstr ""
+
+msgid "Bonus: Two Cubes Stacked on Top of Each Other"
+msgstr ""
+
+msgid "Advanced Bonus: All Three Cubes Stacked on Top of Each Other"
+msgstr ""
+
+msgid "Botball Explorer Mission 14"
+msgstr ""
+
+msgid "Both Cones Off Black Line"
+msgstr ""
+
+msgid "Both cones are off the black line"
+msgstr ""
+
+msgid "One cone is in the Loading Zone"
+msgstr ""
+
+msgid "One Cone in Loading Zone"
+msgstr ""
+
+msgid "Botball Explorer Mission 15"
+msgstr ""
+
+msgid "Blue Pom in Basket"
+msgstr ""
+
+msgid "One blue pom in the basket"
+msgstr ""
+
+msgid "2 or more blue poms are in the basket"
+msgstr ""
+
+msgid "One Blue Pom in Basket"
+msgstr ""
+
+msgid "Bonus: 2 or more Blue Poms in Basket"
+msgstr ""
+
+msgid "Botball Explorer Mission 16"
+msgstr ""
+
+msgid "One Cube on Large Green Cube"
+msgstr ""
+
+msgid "One cube is on top of the large green cube"
+msgstr ""
+
+msgid "Two or more cubes are on top of the large green cube"
+msgstr ""
+
+msgid "Two or More Cubes on Large Green Cube"
+msgstr ""
+
+msgid "Botball Explorer Mission 17"
+msgstr ""
+
+msgid "One Cube on Large Brown Cube"
+msgstr ""
+
+msgid "One cube is on top of the large brown cube"
+msgstr ""
+
+msgid "Two or more cubes are on top of the large brown cube"
+msgstr ""
+
+msgid "Two or More Cubes on Large Brown Cube"
+msgstr ""
+
+msgid "Botball Explorer Mission 18"
+msgstr ""
+
+msgid "Botguy in Loading Zone"
+msgstr ""
+
+msgid "Botguy is in the Loading Zone"
+msgstr ""
+
+msgid ""
+"Bonus: Botguy is in AND at least one Traffic Cone FULLY WITHIN the Loading "
+"Zone"
+msgstr ""
+
+msgid ""
+"Advanced Bonus: Botguy is in AND both Traffic Cones FULLY WITHIN the "
+"Loading Zone"
+msgstr ""
+
+msgid "Robot enters this play area"
+msgstr ""
+
+msgid "Robot leaves this play area"
+msgstr ""
+
+msgid "Any selected item on the mat is intersecting this play area"
+msgstr ""
+
+msgid "No selected item on the mat is intersecting this play area"
+msgstr ""
+
+msgid "{name} is still standing"
+msgstr ""
+
+msgid "{name} was knocked over"
+msgstr ""
+
+msgid "Robot touched {name}"
+msgstr ""
+
+msgid "Robot never touched {name}"
+msgstr ""
+
+msgid "Robot enters this area"
+msgstr ""
+
+msgid "Robot leaves this area"
+msgstr ""
+
+msgid "A mat item enters this area"
+msgstr ""
+
+msgid "No mat item is in this area"
+msgstr ""
+
+msgid "{name}: Robot knocks over this can"
+msgstr ""
+
+msgid "{name}: This can stays upright"
+msgstr ""
+
+msgid "{name}: Robot touches this can"
+msgstr ""
+
+msgid "{name}: Robot stops near the ream without bumping it"
+msgstr ""
+
+msgid "{name}: Robot bumps or touches the ream"
+msgstr ""
+
+msgid "Pick objects to place on the mat."
+msgstr ""
+
+msgid "Search objects…"
+msgstr ""
+
+msgid "No matching items"
+msgstr ""
+
+msgid "Template"
+msgstr ""
+
+msgid "Used in"
+msgstr ""
+
+msgid "Start boxes, garages, lines, and other script zones."
+msgstr ""
+
+msgid "Search markers…"
+msgstr ""
+
+msgid "No matching geometries"
+msgstr ""
+
+msgid "Standard JBC goals"
+msgstr ""
+
+msgid "Goals from official challenges. Events are added automatically."
+msgstr ""
+
+msgid "Search goals…"
+msgstr ""
+
+msgid "No matching success conditions"
+msgstr ""
+
+msgid "Event"
+msgstr ""
+
+msgid "Latch (Once)"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Objects"
+msgstr ""
+
+msgid "Place cans, reams, and other objects on the mat."
+msgstr ""
+
+msgid "Markers"
+msgstr ""
+
+msgid "Start boxes, lines, and other script zones."
+msgstr ""
+
+msgid "Add an adjustable play area for challenge events."
+msgstr ""
+
+msgid "Play areas (optional)"
+msgstr ""
+
+msgid "No play areas yet. Add one to draw on the mat."
+msgstr ""
+
+msgid "Add area"
+msgstr ""
+
+msgid "Remove area"
+msgstr ""
+
+msgid "Area shape"
+msgstr ""
+
+msgid "Curved edges"
+msgstr ""
+
+msgid "Add point"
+msgstr ""
+
+msgid "Remove last point"
+msgstr ""
+
+msgid "Drag points on the mat. Double-click an edge to add a point."
+msgstr ""
+
+msgid "Area name"
+msgstr ""
+
+msgid "Goals for this region"
+msgstr ""
+
+msgid "Add objects to the mat."
+msgstr ""
+
+msgid "Drag to move. Double-click an edge to add a point."
+msgstr ""
+
+msgid "Drag to move this point"
+msgstr ""
+
+msgid "No goals yet. Go back to add success rules."
+msgstr ""
+
+msgid "Mat items"
+msgstr ""
+
+msgid "No items on the mat yet."
+msgstr ""
+
+msgid "Items & goals"
+msgstr ""
+
+msgid "Create challenge"
+msgstr ""
+
+msgid ""
+"No items on the mat yet. Add objects on the previous step, or set goals "
+"below."
+msgstr ""
+
+msgid "Item goals summary"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Edit last item"
+msgstr ""
+
+msgid "Item goals"
+msgstr ""
+
+msgid "Area"
+msgstr ""
+
+msgid "How should this count toward success?"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Summary"
+msgstr ""
+
+msgid "Goal label"
+msgstr ""
+
+msgid "Add condition"
+msgstr ""
+
+msgid "Set a goal for each item, then add any extra success rules."
+msgstr ""
+
+msgid "What ends the run early? Opposite failures are added for you."
+msgstr ""
+
+msgid "Check your setup, then create the challenge."
+msgstr ""
+
+msgid "Region goals"
+msgstr ""
+
+msgid "No goals for this region yet."
+msgstr ""
+
+msgid "More goals (optional)"
+msgstr ""
+
+msgid "Advanced: edit goals"
+msgstr ""
+
+msgid "Success goals"
+msgstr ""
+
+msgid "Edit labels or tie goals to scene events."
+msgstr ""
+
+msgid "Failure rules"
+msgstr ""
+
+msgid ""
+"Any of these ends the run. Opposites of your success goals were added "
+"automatically."
+msgstr ""
+
+msgid "No failure rules yet."
+msgstr ""
+
+msgid "Advanced: edit failures"
+msgstr ""
+
+msgid "Failure goals"
+msgstr ""
+
+msgid "Edit labels or add failure events."
+msgstr ""
+
+msgid "My custom challenge"
+msgstr ""
+
+msgid "A custom JBC challenge."
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Mat setup"
+msgstr ""
+
+msgid "Review"
+msgstr ""
+
+msgid "Save changes"
+msgstr ""
+
+msgid "Edit custom challenge"
+msgstr ""
+
+msgid "New custom challenge"
+msgstr ""
+
+msgid "No JBC challenges to display yet."
+msgstr ""
+
+msgid "No students enrolled in this classroom yet."
+msgstr ""
+
+msgid "Due at"
+msgstr ""
+
+msgid "Your custom JBC challenges"
+msgstr ""
+
+msgid "Students can play these but cannot edit the challenge setup."
+msgstr ""
+
+msgid ""
+"Classroom name does not match. Type the classroom name exactly as shown "
+"above."
+msgstr ""
+
+msgid "Could not leave the classroom. Please try again."
+msgstr ""
+
+msgid "Type the classroom name shown above to confirm."
+msgstr ""
+
+msgid "Events your scene scripts can set with scene.setChallengeEventValue."
+msgstr ""
+
+msgid "Event id"
+msgstr ""
+
+msgid "Display name"
+msgstr ""
+
+msgid "Add event"
+msgstr ""
+
+msgid "Loading challenge..."
+msgstr ""
+
+msgid "Challenge not found."
+msgstr ""
+
+msgid "Edit world"
+msgstr ""
+
+msgid "Test challenge"
+msgstr ""
+
+msgid "Challenge events"
+msgstr ""
+
+msgid ""
+"Events are set to true in your world scripts using "
+"scene.setChallengeEventValue. Add every event id you reference in the scene."
+msgstr ""
+
+msgid "Success conditions"
+msgstr ""
+
+msgid "All must be met"
+msgstr ""
+
+msgid "Every goal must be satisfied to win."
+msgstr ""
+
+msgid "Failure conditions"
+msgstr ""
+
+msgid "Any triggers failure"
+msgstr ""
+
+msgid "Any one of these ends the run."
+msgstr ""
+
+msgid "My JBC Challenges"
+msgstr ""
+
+msgid "Custom JBC Challenge Creator"
+msgstr ""
+
+msgid ""
+"Create challenges like the built-in JBC scenes: customize the JBC Sandbox "
+"world, define events in scene scripts, and set success and failure "
+"conditions that use the same grading rules as official challenges."
+msgstr ""
+
+msgid "Select an existing challenge or create a new one to get started."
+msgstr ""
+
+msgid "C"
+msgstr ""
+
+msgid "C++"
+msgstr ""
+
+msgid "Python"
+msgstr ""
+
+msgid "Graphical"
+msgstr ""
+
+msgid "What you placed"
+msgstr ""
+
+msgid "Items on the mat"
+msgstr ""
+
+msgid "Script geometries"
+msgstr ""
+
+msgid "No items on the mat yet. Go back to add World objects and script geometries."
+msgstr ""
+
+msgid "Play areas"
+msgstr ""
+
+msgid " (success rules for areas are set separately on the previous step)"
+msgstr ""
+
+msgid "Ideas for your challenge"
+msgstr ""
+
+msgid "Add matching JBC success rules"
+msgstr ""
+
+msgid "Drag the corners on the mat to outline the play area."
+msgstr ""
+
+msgid "Choose from standard JBC events"
+msgstr ""
+
+msgid ""
+"Select events used in official JBC challenges. You can still add custom "
+"events below."
+msgstr ""
+
+msgid "Filter by name or challenge…"
+msgstr ""
+
+msgid "No matching events"
+msgstr ""
+
+msgid "Drag to adjust this area point"
+msgstr ""
+
+msgid "Create Your Own Challenge"
+msgstr ""
+
+msgid "Next, set up success and failure rules like a standard JBC challenge."
+msgstr ""
+
+msgid "Then customize the sandbox world and scene scripts."
+msgstr ""
+
+msgid "this scene"
+msgstr ""
+
+msgid "these scenes"
+msgstr ""
+
+msgid "Build a custom challenge on the JBC sandbox with a guided setup wizard."
+msgstr ""
+
+msgid "Select for deletion"
+msgstr ""
+
+msgid "Base Scene - 2026-2027 Botball Fall Game Table"
+msgstr ""
+
+msgid "2026-2027 Fall Game Table"
+msgstr ""
+
+msgid "2026-2027 Fall Botball game table sandbox"
+msgstr ""
+
+msgid "2025-2026 Fall Game Table"
+msgstr ""
+
+msgid "2025-2026 Fall Botball game table sandbox"
+msgstr ""
 
 msgctxt "Volume (box) in the 3D scene"
 msgid "Volume"
@@ -5539,7 +7339,9 @@ msgctxt "func:analog_et:detailed"
 msgid ""
 "Gets the 10-bit analog value of an ET sensor on the given port. "
 "Deprecateddefaulting to analog() on the Wallaby"
-msgstr "指定されたポートのETセンサーの10ビットアナログ値を取得します。Deprecateddefaulting to analog() on the Wallaby"
+msgstr ""
+"指定されたポートのETセンサーの10ビットアナログ値を取得します。Deprecateddefaulting to analog() on the "
+"Wallaby"
 
 msgctxt "func:analog_et:param:port:description"
 msgid "A value between 0 and 7 specifying the ET sensor to read from."
