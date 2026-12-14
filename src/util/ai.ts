@@ -18,7 +18,7 @@ export interface SendMessageParams {
 }
 
 interface ApiResponse {
-  content: Array<{ text: string }>;
+  content: Array<{ type: "text" | "thinking", text: string }>;
 }
 
 interface ErrorResponse {
@@ -87,7 +87,8 @@ const sendMessage_ = async (dispatch: Dispatch, { content, code, language, conso
     } catch (jsonError) {
       throw new Error('Invalid response from server: expected JSON');
     }
-    const assistantMessage = data.content[0].text;
+
+    const assistantMessage = data.content.find((c) => c?.type === 'text').text;
 
     dispatch(AiAction.sendMessageSuccess({ content: assistantMessage }));
   } catch (error) {

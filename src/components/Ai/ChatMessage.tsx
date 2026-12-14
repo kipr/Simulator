@@ -106,7 +106,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ theme, message }) => {
       const match = /language-(\w+)/.exec(className || '');
       const language = match ? match[1] : undefined;
       const codeString = String(children).replace(/\n$/, '');
-      
+
       return (
         <Code
           theme={theme}

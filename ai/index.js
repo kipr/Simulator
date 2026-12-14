@@ -89,7 +89,7 @@ function createAiRouter(firebaseTokenManager, config) {
       language,
       console: consoleText,
       robot,
-      model = 'claude-sonnet-4-6',
+      model = 'claude-sonnet-5-5',
       locale,
     } = req.body;
     const userId = req.user?.uid;
@@ -141,12 +141,13 @@ function createAiRouter(firebaseTokenManager, config) {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': config.claude.apiKey,
-          'anthropic-version': '2023-06-01',
+          'anthropic-version': '2026-10-21',
         },
         body: JSON.stringify({
           model,
           system,
           messages,
+          output_config: { 'effort': 'low' },
           max_tokens: 1024,
         }),
       });
