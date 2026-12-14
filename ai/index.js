@@ -148,7 +148,7 @@ function createAiRouter(firebaseTokenManager, config) {
           system,
           messages,
           output_config: { 'effort': 'low' },
-          max_tokens: 1024,
+          max_tokens: 2048,
         }),
       });
 
@@ -182,6 +182,9 @@ function createAiRouter(firebaseTokenManager, config) {
         throw { status: response.status, data };
       }
 
+      const usage = data.usage;
+      const tokens = usage ? usage.input_tokens + usage.output_tokens : null;
+
       // Log successful request
       logAiRequest({
         userId,
@@ -190,10 +193,13 @@ function createAiRouter(firebaseTokenManager, config) {
         language,
         question: lastUserMessage,
         code,
-        response: data.content?.[0]?.text,
+        response: data.content.filter((c) => c?.type === 'text')
+          .map(c => c.text)
+          .join(''),
         duration: durationMs,
         status: 'success',
-        tokens: data.usage?.total_tokens,
+        tokens,
+        outputTokens: usage?.output_tokens,
         challengeMentioned,
       });
 
@@ -205,8 +211,8 @@ function createAiRouter(firebaseTokenManager, config) {
       });
       metrics.ai.duration.observe({ model, status: 'success' }, duration);
 
-      if (data.usage?.total_tokens) {
-        metrics.ai.tokens.observe({ model }, data.usage.total_tokens);
+      if (tokens) {
+        metrics.ai.tokens.observe({ model }, tokens);
       }
 
       if (challengeMentioned) {

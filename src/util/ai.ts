@@ -7,6 +7,7 @@ import ProgrammingLanguage from 'programming/compiler/ProgrammingLanguage';
 import Robot from 'state/State/Robot';
 import { Dispatch } from 'redux';
 import LocalizedString from './LocalizedString';
+import tr from '@i18n';
 
 export interface SendMessageParams {
   content: string;
@@ -19,6 +20,7 @@ export interface SendMessageParams {
 
 interface ApiResponse {
   content: Array<{ type: "text" | "thinking", text: string }>;
+  stop_reason: string;
 }
 
 interface ErrorResponse {
@@ -88,7 +90,15 @@ const sendMessage_ = async (dispatch: Dispatch, { content, code, language, conso
       throw new Error('Invalid response from server: expected JSON');
     }
 
-    const assistantMessage = data.content.find((c) => c?.type === 'text').text;
+    let assistantMessage = data.content.filter((c) => c?.type === 'text')
+      .map(c => c.text)
+      .join('');
+    if (assistantMessage.length === 0) {
+      throw new Error('Invalid response from server: missing text object in `content`');
+    }
+    if (data.stop_reason === 'max_tokens') {
+      assistantMessage += `\n\n*${LocalizedString.lookup(tr('(Response cut off: it reached the length limit.)'), locale)}*`;
+    }
 
     dispatch(AiAction.sendMessageSuccess({ content: assistantMessage }));
   } catch (error) {

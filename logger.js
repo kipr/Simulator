@@ -95,6 +95,7 @@ const logAiRequest = (data) => {
     duration_ms: data.duration,
     status: data.status,
     tokens_used: data.tokens || null,
+    output_tokens: data.outputTokens || null,
     challenge_mentioned: data.challengeMentioned || false
   });
 };
