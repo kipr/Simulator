@@ -40,7 +40,7 @@ interface AiWindowPrivateProps {
   onSizeChange: (size: Size) => void;
   onSetVisible: (visible: boolean) => void;
   onClearMessages: () => void;
-  onSendMessage: (content: string) => void;
+  onSendMessage: (content: string, locale: LocalizedString.Language) => void;
 }
 
 type Props = AiWindowPublicProps & AiWindowPrivateProps;
@@ -114,8 +114,8 @@ const AiWindow: React.FC<Props> = ({
   }, [onSizeChange, onSetVisible, SIZES]);
 
   const handleSendMessage = useCallback((content: string) => {
-    onSendMessage(content);
-  }, [onSendMessage]);
+    onSendMessage(content, locale);
+  }, [onSendMessage, locale]);
 
   const onClearClick = useCallback((event: React.MouseEvent) => {
     event.stopPropagation();
@@ -197,6 +197,6 @@ export default connect((state: ReduxState) => ({
   onSizeChange: (size: Size) => dispatch(AiAction.setSize({ size })),
   onSetVisible: (visible: boolean) => dispatch(AiAction.setVisible({ visible })),
   onClearMessages: () => dispatch(AiAction.CLEAR_MESSAGES),
-  onSendMessage: (content: string) => sendMessage(dispatch, { content, code, language, console, robot }),
+  onSendMessage: (content: string, locale: LocalizedString.Language) => sendMessage(dispatch, { content, code, language, console, robot, locale }),
   onClearChat: () => dispatch(AiAction.CLEAR_MESSAGES),
 }))(AiWindow) as React.ComponentType<AiWindowPublicProps>; 
