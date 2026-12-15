@@ -42,20 +42,17 @@ function createAiRouter(firebaseTokenManager, config) {
 
   const router = express.Router();
 
-  // Rate limiter: 20 requests per minute per user
-  const aiRateLimiter = RateLimit({
-    windowMs: 1 * 60 * 1000, // 1 minute
-    max: 20, // 20 requests per window per user
-    standardHeaders: true,
-    message: { error: 'Too many requests, please try again later.' },
-    keyGenerator: (req) => {
-      // Use the user's UID from the Firebase token for per-user rate limiting
-      return req.user?.uid || req.ip; // Fallback to IP if no user (shouldn't happen after auth)
-    },
-  });
+  const rateLimitMessage = { error: 'Too many requests, please try again later.' };
 
-  // Apply rate limiter to all routes
-  router.use(aiRateLimiter);
+  // Leave room for shared networks while bounding token verification attempts.
+  router.use(
+    RateLimit({
+      windowMs: 60 * 1000,
+      limit: 120,
+      standardHeaders: true,
+      message: rateLimitMessage,
+    }),
+  );
 
   // Authentication middleware
   router.use(async (req, res, next) => {
@@ -72,6 +69,9 @@ function createAiRouter(firebaseTokenManager, config) {
     try {
       // Verify the Firebase token
       const decodedToken = await firebaseTokenManager.verifyIdToken(token);
+      if (!decodedToken?.uid) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+      }
       req.user = decodedToken;
       next();
     } catch (error) {
@@ -79,6 +79,16 @@ function createAiRouter(firebaseTokenManager, config) {
       return res.status(401).json({ error: 'Unauthorized: Invalid token' });
     }
   });
+
+  router.use(
+    RateLimit({
+      windowMs: 60 * 1000,
+      limit: 20,
+      standardHeaders: true,
+      message: rateLimitMessage,
+      keyGenerator: (req) => req.user.uid,
+    }),
+  );
 
   // Claude completion endpoint
   router.post('/completion', async (req, res) => {
@@ -89,7 +99,7 @@ function createAiRouter(firebaseTokenManager, config) {
       language,
       console: consoleText,
       robot,
-      model = 'claude-sonnet-4-6',
+      model = 'claude-sonnet-5-5',
       locale,
     } = req.body;
     const userId = req.user?.uid;
@@ -141,13 +151,14 @@ function createAiRouter(firebaseTokenManager, config) {
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': config.claude.apiKey,
-          'anthropic-version': '2023-06-01',
+          'anthropic-version': '2026-10-21',
         },
         body: JSON.stringify({
           model,
           system,
           messages,
-          max_tokens: 1024,
+          output_config: { 'effort': 'low' },
+          max_tokens: 2048,
         }),
       });
 
@@ -181,6 +192,9 @@ function createAiRouter(firebaseTokenManager, config) {
         throw { status: response.status, data };
       }
 
+      const usage = data.usage;
+      const tokens = usage ? usage.input_tokens + usage.output_tokens : null;
+
       // Log successful request
       logAiRequest({
         userId,
@@ -189,10 +203,13 @@ function createAiRouter(firebaseTokenManager, config) {
         language,
         question: lastUserMessage,
         code,
-        response: data.content?.[0]?.text,
+        response: data.content.filter((c) => c?.type === 'text')
+          .map(c => c.text)
+          .join(''),
         duration: durationMs,
         status: 'success',
-        tokens: data.usage?.total_tokens,
+        tokens,
+        outputTokens: usage?.output_tokens,
         challengeMentioned,
       });
 
@@ -204,8 +221,8 @@ function createAiRouter(firebaseTokenManager, config) {
       });
       metrics.ai.duration.observe({ model, status: 'success' }, duration);
 
-      if (data.usage?.total_tokens) {
-        metrics.ai.tokens.observe({ model }, data.usage.total_tokens);
+      if (tokens) {
+        metrics.ai.tokens.observe({ model }, tokens);
       }
 
       if (challengeMentioned) {
