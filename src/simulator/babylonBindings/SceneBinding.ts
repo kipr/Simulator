@@ -57,7 +57,7 @@ import type { MatPlayZone } from '../../util/jbcMatPlayArea';
 import { createMaterial, updateMaterialBasic, updateMaterialPbr } from './createSceneObjects/createMaterials';
 import { createDirectionalLight, createPointLight, createSpotLight } from './createSceneObjects/createLights';
 import { createCamera } from './createSceneObjects/createCameras';
-import { createObject, createEmpty } from './createSceneObjects/createObjects';
+import { createObject, createEmpty, invalidateInstanceSourceMaterial } from './createSceneObjects/createObjects';
 import apply from './Apply';
 import { torusCapsuleSegments } from './torusCollider';
 
@@ -702,6 +702,7 @@ class SceneBinding {
     bMaterial = this.updateMaterial_(bMaterial, node.inner.material);
     apply(bNode, m => {
       m.material = bMaterial;
+      if (node.inner.material.type !== Patch.Type.None) invalidateInstanceSourceMaterial(m);
     });
 
 

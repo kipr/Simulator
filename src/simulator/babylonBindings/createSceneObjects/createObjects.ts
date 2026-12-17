@@ -1,6 +1,6 @@
 import {
   TransformNode, AbstractMesh, CreateBox, CreateSphere, CreateCylinder,
-  CreatePlane, Vector4, Mesh, SceneLoader, Scene as babylonScene, Node as babylonNode
+  CreatePlane, Vector4, Mesh, InstancedMesh, SceneLoader, Scene as babylonScene, Node as babylonNode
 } from '@babylonjs/core';
 
 import Geometry from "../../../state/State/Scene/Geometry";
@@ -9,6 +9,7 @@ import { Distance } from "../../../util";
 import Node from "../../../state/State/Scene/Node";
 import Scene from "../../../state/State/Scene";
 import LocalizedString from '../../../util/LocalizedString';
+import deepNeq from '../../../util/redux/deepNeq';
 import apply from '../Apply';
 import { createMaterial } from './createMaterials';
 import { preBuiltGeometries } from "../../definitions/nodes";
@@ -165,6 +166,13 @@ export const buildGeometry = async (name: string, geometry: Geometry, bScene_: b
   return ret;
 };
 
+const instanceSourceMaterials = new WeakMap<Mesh, { material: Node.Obj['material'] }>();
+
+export const invalidateInstanceSourceMaterial = (mesh: AbstractMesh) => {
+  const source = mesh instanceof InstancedMesh ? mesh.sourceMesh : mesh;
+  if (source instanceof Mesh) instanceSourceMaterials.delete(source);
+};
+
 export const createObject = async (node: Node.Obj, nextScene: Scene, parent: babylonNode, bScene_: babylonScene): Promise<babylonNode> => {
 
   const geometry = nextScene.geometry[node.geometryId] ?? preBuiltGeometries[node.geometryId];
@@ -184,7 +192,11 @@ export const createObject = async (node: Node.Obj, nextScene: Scene, parent: bab
     const md = m.metadata as { matPlayZoneOverlay?: boolean } | undefined;
     if (md?.matPlayZoneOverlay) return false;
     if (m.name.startsWith('matPlayZone')) return false;
-    return m instanceof Mesh && m.name.startsWith(`${node.geometryId}:`);
+    if (!(m instanceof Mesh) || !m.name.startsWith(`${node.geometryId}:`)) return false;
+
+    // An instance inherits its source material, even if the node requested a different one.
+    const source = instanceSourceMaterials.get(m);
+    return source !== undefined && !deepNeq(source.material, node.material);
   });
   if (match && match instanceof Mesh) {
     ret.visual = match.createInstance(`${match.name}-instance`);
@@ -198,9 +210,7 @@ export const createObject = async (node: Node.Obj, nextScene: Scene, parent: bab
   }
 
   ret = await buildGeometry(node.name[LocalizedString.EN_US], geometry, bScene_, node.faceUvs);
-  // Give the source mesh a stable geometry-based name. Subsequent nodes with
-  // this geometryId can then use Babylon's native Mesh instances regardless
-  // of names embedded in an imported GLB.
+  // Use a stable geometry prefix, regardless of names embedded in an imported GLB.
   ret.visual.name = `${node.geometryId}:${ret.visual.name}`;
   if (ret.collider) {
     apply(ret.collider, m => m.isVisible = false);
@@ -214,6 +224,9 @@ export const createObject = async (node: Node.Obj, nextScene: Scene, parent: bab
   if (node.material) {
     const material = createMaterial(node.name[LocalizedString.EN_US], node.material, bScene_);
     apply(ret.visual, m => m.material = material);
+  }
+  if (ret.visual instanceof Mesh) {
+    instanceSourceMaterials.set(ret.visual, { material: node.material });
   }
   ret.visual.setParent(parent);
   return ret.visual;
